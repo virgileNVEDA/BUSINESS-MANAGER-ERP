@@ -119,3 +119,8 @@ test("cash opening and reconciliation actions are owner-only and amounts use int
 test("signed cash variances are formatted without losing the minus sign", () => {
   expect(source).toContain("sign=n<0n?'-':'',absolute=n<0n?-n:n");
 });
+
+test("cash account report labels the last reconciliation variance and hides redundant opening setup", () => {
+  expect(source).toContain("Écart constaté au dernier rapprochement");
+  expect(source).toContain("missing.length?btn('Initialiser un solde','newcashopening','primary'):'')");
+});
