@@ -247,7 +247,7 @@ async function api(req){
     order by r.seq desc limit 1
   ) r on true
   where o.shop=${id} and o.entry::jsonb->>'a'='cashopening'
-  group by o.seq,r.actual_cents,r.expected_cents,r.difference_cents,r.reconciled_at
+  group by o.shop,o.seq,o.entry,r.actual_cents,r.expected_cents,r.difference_cents,r.reconciled_at
   order by 2,3`
   const jobs=await sql`select id,site,subject,party,due,phase,detail from (
     select *,row_number() over(partition by site,phase order by updated desc,id desc) as pos from bm_jobs where shop=${id}
