@@ -23,6 +23,13 @@ await sql`alter table bm_payroll add column if not exists base_amount bigint`
 await sql`alter table bm_payroll add column if not exists bonus bigint not null default 0`
 await sql`alter table bm_payroll add column if not exists advance bigint not null default 0`
 await sql`alter table bm_payroll add column if not exists deduction bigint not null default 0`
+await sql`create index if not exists sessions_expiry_idx on sessions(expiry)`
+await sql`create index if not exists sessions_shop_staff_idx on sessions(shop,staff)`
+await sql`create index if not exists bm_jobs_shop_site_phase_updated_idx on bm_jobs(shop,site,phase,updated desc)`
+await sql`create index if not exists bm_attendance_shop_day_idx on bm_attendance(shop,day desc)`
+await sql`create index if not exists bm_leave_shop_status_idx on bm_leave(shop,status)`
+await sql`create index if not exists bm_contract_shop_staff_start_idx on bm_contract(shop,staff,start_day desc)`
+await sql`create index if not exists bm_payroll_shop_month_idx on bm_payroll(shop,month desc)`
 const check=(ok,msg="Vérifiez les informations saisies.")=>{if(!ok)throw new Error(msg,{cause:400})}
 function str(v){check(typeof v==='string'&&v.trim().length&&v.length<=80);return v.trim()}
 function num(n,min=0){check(Number.isSafeInteger(n)&&n>=min&&n<=1000000000);return n}
@@ -30,7 +37,7 @@ function product(b,site){
  return {name:str(b.name),cat:str(b.cat),price:num(b.price,1),cost:num(b.cost),low:num(b.low),stock:{[site]:num(b.qty)}}
 }
 const hash=t=>new Bun.CryptoHasher('sha256').update(t).digest('hex')
-const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"}
+const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','Permissions-Policy':'camera=(), microphone=(), geolocation=()','Cross-Origin-Opener-Policy':'same-origin','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"}
 const reply=(body,status=200,h={})=>Response.json(body,{status,headers:{...headers,...h}})
 const limits=new Map()
 function throttle(key,max){
