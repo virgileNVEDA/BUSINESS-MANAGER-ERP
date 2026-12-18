@@ -124,3 +124,7 @@ test("cash account report labels the last reconciliation variance and hides redu
   expect(source).toContain("Écart constaté au dernier rapprochement");
   expect(source).toContain("missing.length?btn('Initialiser un solde','newcashopening','primary'):'')");
 });
+
+test("opening balance form only offers payment methods not yet initialized for the selected site", () => {
+  expect(source).toContain("const missing=['Espèces','Mobile Money','Carte','Virement'].filter(m=>!(d.cashaccounts||[]).some(x=>x.site===site&&x.payment_method===m))");
+});
