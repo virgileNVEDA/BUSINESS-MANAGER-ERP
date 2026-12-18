@@ -23,6 +23,24 @@ await sql`alter table bm_payroll add column if not exists base_amount bigint`
 await sql`alter table bm_payroll add column if not exists bonus bigint not null default 0`
 await sql`alter table bm_payroll add column if not exists advance bigint not null default 0`
 await sql`alter table bm_payroll add column if not exists deduction bigint not null default 0`
+await sql`create table if not exists bm_partners(
+ id serial primary key,shop int not null references shops(id),kind text not null check(kind in ('customer','supplier')),
+ name text not null,phone text not null default '',email text not null default '',address text not null default '',
+ tax_ref text not null default '',created timestamptz not null default now(),unique(shop,id))`
+await sql`create index if not exists bm_partners_shop_kind_name_idx on bm_partners(shop,kind,name)`
+await sql`create table if not exists bm_documents(
+ id serial primary key,shop int not null references shops(id),partner_id int not null,
+ kind text not null check(kind in ('receivable','payable')),number text not null,
+ issue_date date not null,due_date date,currency text not null check(currency in ('CDF','USD')),
+ amount bigint not null check(amount>0),note text not null default '',created timestamptz not null default now(),
+ foreign key(shop,partner_id) references bm_partners(shop,id),unique(shop,kind,number),unique(shop,id))`
+await sql`create index if not exists bm_documents_shop_kind_due_idx on bm_documents(shop,kind,due_date)`
+await sql`create table if not exists bm_document_payments(
+ id serial primary key,shop int not null,document_id int not null,ref text not null,
+ amount bigint not null check(amount>0),method text not null,note text not null default '',
+ paid_at timestamptz not null default now(),foreign key(shop,document_id) references bm_documents(shop,id),
+ unique(shop,ref))`
+await sql`create index if not exists bm_document_payments_shop_document_idx on bm_document_payments(shop,document_id,paid_at)`
 await sql`create index if not exists sessions_expiry_idx on sessions(expiry)`
 await sql`create index if not exists sessions_shop_staff_idx on sessions(shop,staff)`
 await sql`create index if not exists bm_jobs_shop_site_phase_updated_idx on bm_jobs(shop,site,phase,updated desc)`
@@ -190,6 +208,47 @@ async function api(req){
   check(!(await sql`select 1 from bm_payroll where shop=${id} and staff=${member} limit 1`).length,'Ce compte possède un historique salarial et ne peut pas être supprimé.')
   await sql`delete from bm_staff where shop=${id} and id=${member}`
   return reply({ok:true})
+ }
+ if(['partner','invoice','invoicepay'].includes(a)){
+  check(!s.staff,'Accès réservé au responsable.')
+  if(a==='partner'){
+   check(['customer','supplier'].includes(b.kind),'Type de tiers invalide.')
+   const name=str(b.name),phone=typeof b.phone==='string'?b.phone.trim().slice(0,40):'',email=typeof b.email==='string'?b.email.trim().slice(0,120):'',address=typeof b.address==='string'?b.address.trim().slice(0,160):'',tax=typeof b.tax_ref==='string'?b.tax_ref.trim().slice(0,80):''
+   const [saved]=await sql`insert into bm_partners(shop,kind,name,phone,email,address,tax_ref) values(${id},${b.kind},${name},${phone},${email},${address},${tax}) returning id`
+   return reply({ok:true,id:saved.id})
+  }
+  if(a==='invoice'){
+   check(['receivable','payable'].includes(b.kind),'Nature de facture invalide.')
+   check(['CDF','USD'].includes(b.currency),'Devise invalide.')
+   const amount=Number(b.amount);check(Number.isSafeInteger(amount)&&amount>0&&amount<=9000000000000000,'Montant invalide.')
+   const valid=day=>typeof day==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(day)&&Number.isFinite(Date.parse(day))&&new Date(day).toISOString().slice(0,10)===day
+   check(valid(b.issue_date)&&(!b.due_date||valid(b.due_date))&&(!b.due_date||b.due_date>=b.issue_date),'Dates de facture invalides.')
+   const [saved]=await sql`insert into bm_documents(shop,partner_id,kind,number,issue_date,due_date,currency,amount,note)
+    select ${id},p.id,${b.kind},${str(b.number)},${b.issue_date},${b.due_date||null},${b.currency},${amount},${typeof b.note==='string'?b.note.trim().slice(0,240):''}
+    from bm_partners p where p.shop=${id} and p.id=${num(b.partner,1)} and p.kind=${b.kind==='receivable'?'customer':'supplier'} returning id`
+   check(saved,'Tiers introuvable ou numéro de facture déjà utilisé.')
+   return reply({ok:true,id:saved.id})
+  }
+  const amount=Number(b.amount);check(Number.isSafeInteger(amount)&&amount>0&&amount<=9000000000000000,'Montant invalide.')
+  check(['Espèces','Mobile Money','Carte','Virement'].includes(b.method),'Mode de paiement invalide.')
+  const ref=str(b.ref),note=typeof b.note==='string'?b.note.trim().slice(0,240):''
+  const result=await sql.begin(async q=>{
+   const [previous]=await q`select id from bm_document_payments where shop=${id} and ref=${ref}`
+   if(previous)return {id:previous.id,duplicate:true}
+   const [doc]=await q`select d.id,d.kind,d.number,d.amount,d.currency,p.name as partner_name
+    from bm_documents d join bm_partners p on p.id=d.partner_id and p.shop=d.shop
+    where d.shop=${id} and d.id=${num(b.document,1)} for update of d`
+   check(doc,'Facture introuvable.')
+   const [paid]=await q`select coalesce(sum(amount),0)::text as total from bm_document_payments where shop=${id} and document_id=${doc.id}`
+   const remaining=BigInt(doc.amount)-BigInt(paid.total)
+   check(BigInt(amount)<=remaining,'Le règlement dépasse le solde restant.')
+   const [payment]=await q`insert into bm_document_payments(shop,document_id,ref,amount,method,note) values(${id},${doc.id},${ref},${amount},${b.method},${note}) returning id`
+   const cashAction=doc.kind==='receivable'?'cashin':'expense'
+   const entry={a:cashAction,site:num(b.site),date:Date.now(),lines:[{name:(doc.kind==='receivable'?'Règlement facture client ':'Règlement facture fournisseur ')+doc.number,qty:1,price:amount}],total:amount,margin:0,category:doc.kind==='receivable'?'Règlement client':'Règlement fournisseur',note:b.method,description:(doc.partner_name+' · '+doc.number+(note?' · '+note:'' )).slice(0,240),invoice_id:doc.id,operator_name:'Responsable'}
+   const [ledgerRow]=await q`insert into ledger(shop,ref,entry) values(${id},${ref},${JSON.stringify(entry)}) returning seq`
+   return {id:payment.id,seq:ledgerRow.seq,duplicate:false}
+  })
+  return reply({ok:true,...result})
  }
  if(a==='read'){
   const [row]=await sql`select email,data from shops where id=${id}`
