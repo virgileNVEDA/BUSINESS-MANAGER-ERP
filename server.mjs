@@ -30,6 +30,31 @@ await sql`create index if not exists bm_attendance_shop_day_idx on bm_attendance
 await sql`create index if not exists bm_leave_shop_status_idx on bm_leave(shop,status)`
 await sql`create index if not exists bm_contract_shop_staff_start_idx on bm_contract(shop,staff,start_day desc)`
 await sql`create index if not exists bm_payroll_shop_month_idx on bm_payroll(shop,month desc)`
+await sql`DO $ BEGIN
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='bm_payroll_values_nonnegative' AND conrelid='bm_payroll'::regclass) THEN
+  ALTER TABLE bm_payroll ADD CONSTRAINT bm_payroll_values_nonnegative CHECK (amount>=0 AND (base_amount IS NULL OR base_amount>=0) AND bonus>=0 AND advance>=0 AND deduction>=0) NOT VALID;
+ END IF;
+END $`
+await sql`DO $ BEGIN
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='bm_contract_salary_nonnegative' AND conrelid='bm_contract'::regclass) THEN
+  ALTER TABLE bm_contract ADD CONSTRAINT bm_contract_salary_nonnegative CHECK (salary>=0) NOT VALID;
+ END IF;
+END $`
+await sql`DO $ BEGIN
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='bm_attendance_departure_after_arrival' AND conrelid='bm_attendance'::regclass) THEN
+  ALTER TABLE bm_attendance ADD CONSTRAINT bm_attendance_departure_after_arrival CHECK (departure IS NULL OR departure>=arrival) NOT VALID;
+ END IF;
+END $`
+await sql`DO $ BEGIN
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='bm_leave_status_valid' AND conrelid='bm_leave'::regclass) THEN
+  ALTER TABLE bm_leave ADD CONSTRAINT bm_leave_status_valid CHECK (status IN ('En attente','Accepté','Refusé')) NOT VALID;
+ END IF;
+END $`
+await sql`DO $ BEGIN
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='bm_jobs_phase_valid' AND conrelid='bm_jobs'::regclass) THEN
+  ALTER TABLE bm_jobs ADD CONSTRAINT bm_jobs_phase_valid CHECK (phase BETWEEN 0 AND 2) NOT VALID;
+ END IF;
+END $`
 const check=(ok,msg="Vérifiez les informations saisies.")=>{if(!ok)throw new Error(msg,{cause:400})}
 function str(v){check(typeof v==='string'&&v.trim().length&&v.length<=80);return v.trim()}
 function num(n,min=0){check(Number.isSafeInteger(n)&&n>=min&&n<=1000000000);return n}
