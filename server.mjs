@@ -439,7 +439,7 @@ async function api(req){
    const details={name:str(b.name)}
    for(const k of fields){const v=b[k]??'';check(typeof v==='string'&&v.length<=160,'Champ de site trop long.');details[k]=v.trim()}
    check(details.province.length>0&&(details.city||details.territory)&&(details.commune||details.sector)&&details.address.length>0,'Province, ville ou territoire, commune ou secteur et adresse précise sont obligatoires.')
-   check(!details.email||/^\\S+@\\S+\\.\\S+$/.test(details.email),'Adresse e-mail du site invalide.')
+   check(!details.email||/^\S+@\S+\.\S+$/.test(details.email),'Adresse e-mail du site invalide.')
    d.siteDetails=Array.isArray(d.siteDetails)?d.siteDetails:d.sites.map(name=>({name,province:'',city:'',territory:'',commune:'',sector:'',neighborhood:'',address:'',phone:'',email:'',manager:''}))
    if(b.mode==='update'){
     const target=num(Number(b.target_site));check(d.sites[target],'Site introuvable.')
