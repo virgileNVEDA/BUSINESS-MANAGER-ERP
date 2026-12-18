@@ -223,3 +223,9 @@ test("budget month validation accepts a strict YYYY-MM value", () => {
   expect(source).toContain("month text not null check(month ~ '^[0-9]{4}-(0[1-9]|1[0-2])$')");
   expect(source).toContain("check(/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(month)");
 });
+
+test("store profitability compares gross margin with recorded operating expenses", () => {
+  expect(source).toContain("Charges d’exploitation : '+format(costs)");
+  expect(source).toContain("Contribution après charges : <b>'+format(gross-costs)");
+  expect(source).toContain("avant les rémunérations RH non payées");
+});
