@@ -34,7 +34,9 @@ await sql`create table if not exists bm_documents(
  issue_date date not null,due_date date,currency text not null check(currency in ('CDF','USD')),
  amount bigint not null check(amount>0),note text not null default '',created timestamptz not null default now(),
  foreign key(shop,partner_id) references bm_partners(shop,id),unique(shop,kind,number),unique(shop,id))`
-await sql`alter table bm_documents add column if not exists site int`\nawait sql`create index if not exists bm_documents_shop_site_idx on bm_documents(shop,site)`\nawait sql`create index if not exists bm_documents_shop_kind_due_idx on bm_documents(shop,kind,due_date)`
+await sql`alter table bm_documents add column if not exists site int`
+await sql`create index if not exists bm_documents_shop_site_idx on bm_documents(shop,site)`
+await sql`create index if not exists bm_documents_shop_kind_due_idx on bm_documents(shop,kind,due_date)`
 await sql`create table if not exists bm_document_payments(
  id serial primary key,shop int not null,document_id int not null,ref text not null,
  amount bigint not null check(amount>0),method text not null,note text not null default '',
@@ -229,9 +231,11 @@ async function api(req){
    const [shopCurrency]=await sql`select data::jsonb->>'currency' as currency from shops where id=${id}`
    check(b.currency===shopCurrency.currency,'La facture doit utiliser la devise de l’entreprise.')
    const amount=Number(b.amount);check(Number.isSafeInteger(amount)&&amount>0&&amount<=9000000000000000,'Montant invalide.')
-   const site=num(b.site);const [shopRow]=await sql`select data from shops where id=${id}`;check(JSON.parse(shopRow.data).sites[site],'Point de vente invalide.')\n   const valid=day=>typeof day==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(day)&&Number.isFinite(Date.parse(day))&&new Date(day).toISOString().slice(0,10)===day
+   const site=num(b.site);const [shopRow]=await sql`select data from shops where id=${id}`;check(JSON.parse(shopRow.data).sites[site],'Point de vente invalide.')
+   const valid=day=>typeof day==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(day)&&Number.isFinite(Date.parse(day))&&new Date(day).toISOString().slice(0,10)===day
    check(valid(b.issue_date)&&(!b.due_date||valid(b.due_date))&&(!b.due_date||b.due_date>=b.issue_date),'Dates de facture invalides.')
-   const [saved]=await sql`insert into bm_documents(shop,partner_id,kind,number,issue_date,due_date,currency,amount,note,site)\n    select ${id},p.id,${b.kind},${str(b.number)},${b.issue_date},${b.due_date||null},${b.currency},${amount},${typeof b.note==='string'?b.note.trim().slice(0,240):''},${site}\n    from bm_partners p where p.shop=${id} and p.id=${num(b.partner,1)} and p.kind=${b.kind==='receivable'?'customer':'supplier'} returning id`
+   const [saved]=await sql`insert into bm_documents(shop,partner_id,kind,number,issue_date,due_date,currency,amount,note,site)\n    select ${id},p.id,${b.kind},${str(b.number)},${b.issue_date},${b.due_date||null},${b.currency},${amount},${typeof b.note==='string'?b.note.trim().slice(0,240):''},${site}
+    from bm_partners p where p.shop=${id} and p.id=${num(b.partner,1)} and p.kind=${b.kind==='receivable'?'customer':'supplier'} returning id`
    check(saved,'Tiers introuvable ou numéro de facture déjà utilisé.')
    return reply({ok:true,id:saved.id})
   }
