@@ -128,3 +128,25 @@ test("cash account report labels the last reconciliation variance and hides redu
 test("opening balance form only offers payment methods not yet initialized for the selected site", () => {
   expect(source).toContain("const missing=['Espèces','Mobile Money','Carte','Virement'].filter(m=>!(d.cashaccounts||[]).some(x=>x.site===site&&x.payment_method===m))");
 });
+
+test("financial analytics group operating expenses by site, month, category and payment method", () => {
+  expect(source).toContain("const expenseanalysis=s.staff?[]:await sql");
+  expect(source).toContain("coalesce(nullif(entry::jsonb->>'category',''),'Non classée') as category");
+  expect(source).toContain("sum((entry::jsonb->>'total')::numeric)::text as amount_cents");
+  expect(source).toContain("group by 1,2,3,4 order by 2 desc,1,3");
+  expect(source).toContain("Charges d’exploitation par catégorie");
+});
+
+test("payroll commitments are reported separately by month and currency, not treated as cash paid", () => {
+  expect(source).toContain("const payrollanalysis=s.staff?[]:await sql");
+  expect(source).toContain("group by month,currency order by month desc,currency");
+  expect(source).toContain("Charges salariales calculées · module RH");
+  expect(source).toContain("ne prouvent pas qu’un paiement a été effectué");
+  expect(source).toContain("ne sont donc pas inclus dans les sorties de caisse");
+});
+
+test("site-level financial comparison uses recorded sales revenue and gross margin", () => {
+  expect(source).toContain("Comparaison des points de vente");
+  expect(source).toContain("v.reduce((n,x)=>n+BigInt(x.revenue_cents||0),0n)");
+  expect(source).toContain("v.reduce((n,x)=>n+BigInt(x.gross_margin_cents||0),0n)");
+});
