@@ -58,3 +58,12 @@ test("database rejects invalid financial and HR states on new writes", () => {
   ]) expect(source).toContain("ADD CONSTRAINT " + constraint);
   expect(source).toContain("NOT VALID");
 });
+
+test("financial reports preserve cent precision and distinguish gross margin from net profit", () => {
+  expect(source).toContain("sum((entry::jsonb->>'total')::numeric)::text as revenue_cents");
+  expect(source).toContain("sum((entry::jsonb->>'total')::numeric-(entry::jsonb->>'margin')::numeric)::text as cost_cents");
+  expect(source).toContain("sum((entry::jsonb->>'margin')::numeric)::text as gross_margin_cents");
+  expect(source).toContain("BigInt(cents||0)");
+  expect(source).toContain("Elle ne représente pas le bénéfice net.");
+  expect(source).toContain("Le bénéfice net et le solde réel de caisse ne peuvent donc pas être calculés");
+});
