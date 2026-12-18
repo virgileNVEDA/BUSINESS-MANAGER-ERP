@@ -43,7 +43,12 @@ await sql`create table if not exists bm_document_payments(
 await sql`create index if not exists bm_document_payments_shop_document_idx on bm_document_payments(shop,document_id,paid_at)`
 await sql`create table if not exists bm_budgets(
  id serial primary key,shop int not null references shops(id),site int not null,
- month text not null check(month ~ '^\\d{4}-(0[1-9]|1[0-2])await sql`create index if not exists sessions_expiry_idx on sessions(expiry)`
+ month text not null check(month ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'),
+ category text not null,currency text not null check(currency in ('CDF','USD')),
+ amount bigint not null check(amount>0),updated timestamptz not null default now(),
+ unique(shop,site,month,category))`
+await sql`create index if not exists bm_budgets_shop_month_site_idx on bm_budgets(shop,month,site)`
+await sql`create index if not exists sessions_expiry_idx on sessions(expiry)`
 await sql`create index if not exists sessions_shop_staff_idx on sessions(shop,staff)`
 await sql`create index if not exists bm_jobs_shop_site_phase_updated_idx on bm_jobs(shop,site,phase,updated desc)`
 await sql`create index if not exists bm_attendance_shop_day_idx on bm_attendance(shop,day desc)`
@@ -262,7 +267,7 @@ async function api(req){
   const shopData=JSON.parse(shopRow.data),site=num(b.site)
   check(shopData.sites[site],'Point de vente invalide.')
   const month=typeof b.month==='string'?b.month:''
-  check(/^\\d{4}-(0[1-9]|1[0-2])$/.test(month),'Mois budgétaire invalide.')
+  check(/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(month),'Mois budgétaire invalide.')
   const category=str(b.category)
   check(category.length<=80,'Catégorie trop longue.')
   const amount=Number(b.amount)
