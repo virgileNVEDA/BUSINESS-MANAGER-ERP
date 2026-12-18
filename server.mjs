@@ -219,7 +219,8 @@ async function api(req){
   }
   if(a==='invoice'){
    check(['receivable','payable'].includes(b.kind),'Nature de facture invalide.')
-   check(['CDF','USD'].includes(b.currency),'Devise invalide.')
+   const [shopCurrency]=await sql`select data::jsonb->>'currency' as currency from shops where id=${id}`
+   check(b.currency===shopCurrency.currency,'La facture doit utiliser la devise de l’entreprise.')
    const amount=Number(b.amount);check(Number.isSafeInteger(amount)&&amount>0&&amount<=9000000000000000,'Montant invalide.')
    const valid=day=>typeof day==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(day)&&Number.isFinite(Date.parse(day))&&new Date(day).toISOString().slice(0,10)===day
    check(valid(b.issue_date)&&(!b.due_date||valid(b.due_date))&&(!b.due_date||b.due_date>=b.issue_date),'Dates de facture invalides.')
@@ -288,6 +289,22 @@ async function api(req){
   sum(amount)::text as amount_cents,count(*)::int as payments
   from bm_payroll where shop=${id}
   group by month,currency order by month desc,currency`
+  const partners=s.staff?[]:await sql`select id,kind,name,phone,email,address,tax_ref from bm_partners where shop=${id} order by kind,name`
+  const documents=s.staff?[]:await sql`select d.id,d.partner_id,p.kind as partner_kind,p.name as partner_name,d.kind,d.number,
+   to_char(d.issue_date,'YYYY-MM-DD') as issue_date,to_char(d.due_date,'YYYY-MM-DD') as due_date,
+   d.currency,d.amount::text as amount_cents,d.note,
+   coalesce(sum(pay.amount),0)::text as paid_cents,
+   (d.amount-coalesce(sum(pay.amount),0))::text as balance_cents,
+   case when d.amount<=coalesce(sum(pay.amount),0) then 'Soldée'
+    when d.due_date<current_date then 'En retard' else 'En cours' end as status
+   from bm_documents d join bm_partners p on p.id=d.partner_id and p.shop=d.shop
+   left join bm_document_payments pay on pay.shop=d.shop and pay.document_id=d.id
+   where d.shop=${id} group by d.id,p.name,p.kind order by d.created desc`
+  const documentpayments=s.staff?[]:await sql`select pay.id,pay.document_id,pay.amount::text as amount_cents,pay.method,pay.note,
+   to_char(pay.paid_at at time zone 'Africa/Kinshasa','DD/MM/YYYY HH24:MI') as paid_at,d.number,p.name as partner_name
+   from bm_document_payments pay join bm_documents d on d.id=pay.document_id and d.shop=pay.shop
+   join bm_partners p on p.id=d.partner_id and p.shop=d.shop
+   where pay.shop=${id} order by pay.paid_at desc limit 300`
   const cashaccounts=s.staff?[]:await sql`select
   o.seq as opening_seq,
   (o.entry::jsonb->>'site')::int as site,
@@ -339,7 +356,7 @@ async function api(req){
   const leaves=await sql`select id,staff,start_day::text as start_day,end_day::text as end_day,reason,status from bm_leave where shop=${id} order by id desc`
   const contracts=await sql`select id,staff,kind,start_day::text as start_day,end_day::text as end_day,salary::float8 as salary,currency from bm_contract where shop=${id} order by start_day desc`
   for(const m of team){m.contracts=contracts.filter(p=>p.staff===m.id);m.leaves=leaves.filter(p=>p.staff===m.id);m.payments=payments.filter(p=>p.staff===m.id);m.attendance=attendance.filter(p=>p.staff===m.id)}
-  return reply({tracking:true,...data,team,admin,shopId:id,jobs,totals,finance,cashflow,expenseanalysis,payrollanalysis,cashaccounts,email:row.email,history:history.map(x=>({...JSON.parse(x.entry),seq:x.seq}))})
+  return reply({tracking:true,...data,team,admin,shopId:id,jobs,totals,finance,cashflow,expenseanalysis,payrollanalysis,cashaccounts,partners,documents,documentpayments,email:row.email,history:history.map(x=>({...JSON.parse(x.entry),seq:x.seq}))})
  }
  return sql.begin(async q=>{
   const [row]=await q`select data from shops where id=${id} for update`
