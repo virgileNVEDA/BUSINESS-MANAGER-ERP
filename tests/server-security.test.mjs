@@ -229,3 +229,37 @@ test("store profitability compares gross margin with recorded operating expenses
   expect(source).toContain("Contribution après charges : <b>'+format(gross-costs)");
   expect(source).toContain("avant les rémunérations RH non payées");
 });
+
+test("site registry keeps legacy numeric references and lazily supplies missing site details", () => {
+  expect(source).toContain("sites:[str(b.site)],siteDetails:[{name:str(b.site)");
+  expect(source).toContain("data.siteDetails=Array.isArray(data.siteDetails)?data.siteDetails:data.sites.map");
+  expect(source).toContain("d.siteDetails=Array.isArray(d.siteDetails)?d.siteDetails:d.sites.map");
+  expect(source).toContain("d.sites[target]=details.name;d.siteDetails[target]=details");
+});
+
+test("site directory validates geographic address and contact fields", () => {
+  expect(source).toContain("fields=['province','city','territory','commune','sector','neighborhood','address','phone','email','manager']");
+  expect(source).toContain("Province, ville ou territoire, commune ou secteur et adresse précise sont obligatoires.");
+  expect(source).toContain("Adresse e-mail du site invalide.");
+  expect(source).toContain("d.sites.length<100");
+});
+
+test("receipts show the selected site's address and contact details", () => {
+  expect(source).toContain("function siteReceiptAddress(index)");
+  expect(source).toContain("siteReceiptAddress(e.site)");
+  expect(source).toContain("siteReceiptAddress(e.to)");
+  expect(source).toContain("siteDetails:data.siteDetails");
+});
+
+test("new invoices are associated with their issuing site while legacy invoices remain readable", () => {
+  expect(source).toContain("alter table bm_documents add column if not exists site int");
+  expect(source).toContain("amount,note,site)");
+  expect(source).toContain("d.note,d.site");
+  expect(source).toContain("Site historique non renseigné");
+});
+
+test("invoices can be printed with the issuing site's address and contact details", () => {
+  expect(source).toContain("if(a==='printinvoice')");
+  expect(source).toContain("siteReceiptAddress(doc.site)");
+  expect(source).toContain("btn('Imprimer la facture','printinvoice:'+x.id)");
+});
