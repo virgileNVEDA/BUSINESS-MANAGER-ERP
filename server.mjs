@@ -216,6 +216,19 @@ async function api(req){
   count(*)::int as entries
   from ledger where shop=${id} and entry::jsonb->>'a' in ('sale','cashin','expense')
   group by 1,2,3 order by 2 desc,1,3`
+  const expenseanalysis=s.staff?[]:await sql`select
+  (entry::jsonb->>'site')::int as site,
+  to_char(to_timestamp((entry::jsonb->>'date')::double precision/1000) at time zone 'Africa/Kinshasa','YYYY-MM') as month,
+  coalesce(nullif(entry::jsonb->>'category',''),'Non classée') as category,
+  coalesce(nullif(entry::jsonb->>'note',''),'Non précisé') as payment_method,
+  sum((entry::jsonb->>'total')::numeric)::text as amount_cents,
+  count(*)::int as entries
+  from ledger where shop=${id} and entry::jsonb->>'a'='expense'
+  group by 1,2,3,4 order by 2 desc,1,3`
+  const payrollanalysis=s.staff?[]:await sql`select month,currency,
+  sum(amount)::text as amount_cents,count(*)::int as payments
+  from bm_payroll where shop=${id}
+  group by month,currency order by month desc,currency`
   const cashaccounts=s.staff?[]:await sql`select
   o.seq as opening_seq,
   (o.entry::jsonb->>'site')::int as site,
@@ -267,7 +280,7 @@ async function api(req){
   const leaves=await sql`select id,staff,start_day::text as start_day,end_day::text as end_day,reason,status from bm_leave where shop=${id} order by id desc`
   const contracts=await sql`select id,staff,kind,start_day::text as start_day,end_day::text as end_day,salary::float8 as salary,currency from bm_contract where shop=${id} order by start_day desc`
   for(const m of team){m.contracts=contracts.filter(p=>p.staff===m.id);m.leaves=leaves.filter(p=>p.staff===m.id);m.payments=payments.filter(p=>p.staff===m.id);m.attendance=attendance.filter(p=>p.staff===m.id)}
-  return reply({tracking:true,...data,team,admin,shopId:id,jobs,totals,finance,cashflow,cashaccounts,email:row.email,history:history.map(x=>({...JSON.parse(x.entry),seq:x.seq}))})
+  return reply({tracking:true,...data,team,admin,shopId:id,jobs,totals,finance,cashflow,expenseanalysis,payrollanalysis,cashaccounts,email:row.email,history:history.map(x=>({...JSON.parse(x.entry),seq:x.seq}))})
  }
  return sql.begin(async q=>{
   const [row]=await q`select data from shops where id=${id} for update`
