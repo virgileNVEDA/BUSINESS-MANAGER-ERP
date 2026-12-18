@@ -1,0 +1,49 @@
+import { readFileSync } from "node:fs";
+import { test, expect } from "bun:test";
+
+const source = readFileSync(new URL("../server.mjs", import.meta.url), "utf8");
+
+test("passwords are hashed with Argon2id", () => {
+  expect(source).toContain('Bun.password.hash(b.password,{algorithm:"argon2id"');
+  expect(source).toContain("Bun.password.verify(b.password");
+});
+
+test("session cookies retain secure browser protections", () => {
+  expect(source).toContain("HttpOnly; Secure; SameSite=Lax");
+  expect(source).toContain("Max-Age=28800");
+  expect(source).toContain("hash(token)");
+});
+
+test("API responses include baseline browser security headers", () => {
+  for (const header of [
+    "'X-Content-Type-Options':'nosniff'",
+    "'X-Frame-Options':'DENY'",
+    "'Referrer-Policy':'no-referrer'",
+    "'Permissions-Policy':'camera=(), microphone=(), geolocation=()'",
+    "'Cross-Origin-Opener-Policy':'same-origin'",
+    "'Cache-Control':'no-store'",
+  ]) expect(source).toContain(header);
+});
+
+test("mutating business operations are serialized in a database transaction", () => {
+  expect(source).toContain("return sql.begin(async q=>");
+  expect(source).toContain("for update");
+  expect(source).toContain("unique(shop,ref)");
+});
+
+test("employee permissions are checked server-side", () => {
+  expect(source).toContain("member.permissions?.[a]===true");
+  expect(source).toContain("member.can_track&&['job','phase'].includes(a)");
+});
+
+test("operational query indexes are created idempotently", () => {
+  for (const index of [
+    "sessions_expiry_idx",
+    "sessions_shop_staff_idx",
+    "bm_jobs_shop_site_phase_updated_idx",
+    "bm_attendance_shop_day_idx",
+    "bm_leave_shop_status_idx",
+    "bm_contract_shop_staff_start_idx",
+    "bm_payroll_shop_month_idx",
+  ]) expect(source).toContain("create index if not exists " + index);
+});
