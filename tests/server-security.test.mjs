@@ -194,3 +194,27 @@ test("financial dashboard exposes customer and supplier invoice workflows", () =
   expect(source).toContain("b.document=+b.document");
   expect(source).toContain("b.partner=+b.partner");
 });
+
+test("monthly operating budgets are isolated by shop, site, month and category", () => {
+  expect(source).toContain("create table if not exists bm_budgets");
+  expect(source).toContain("unique(shop,site,month,category)");
+  expect(source).toContain("create index if not exists bm_budgets_shop_month_site_idx");
+  expect(source).toContain("const budgets=s.staff?[]:await sql");
+  expect(source).toContain("budgets, email:row.email");
+});
+
+test("budget writes validate owner access, site, month, category and positive integer cents", () => {
+  expect(source).toContain("if(a==='budget')");
+  expect(source).toContain("check(!s.staff,'Accès réservé au responsable.')");
+  expect(source).toContain("Mois budgétaire invalide.");
+  expect(source).toContain("Montant budgétaire invalide.");
+  expect(source).toContain("on conflict(shop,site,month,category) do update");
+});
+
+test("financial report compares monthly category budgets with actual expenses", () => {
+  expect(source).toContain("Budgets et contrôle des dépenses");
+  expect(source).toContain("Dépenses sans budget correspondant");
+  expect(source).toContain("Marge budgétaire");
+  expect(source).toContain("newbudget");
+  expect(source).toContain("if(a==='budget')b.amount=Math.round(Number(b.amount)*100)");
+});
