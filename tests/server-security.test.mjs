@@ -64,7 +64,7 @@ test("financial reports preserve cent precision and distinguish gross margin fro
   expect(source).toContain("sum((entry::jsonb->>'total')::numeric-(entry::jsonb->>'margin')::numeric)::text as cost_cents");
   expect(source).toContain("sum((entry::jsonb->>'margin')::numeric)::text as gross_margin_cents");
   expect(source).toContain("BigInt(cents||0)");
-  expect(source).toContain("La marge commerciale brute ne représente pas le bénéfice net.");
+  expect(source).toContain("avant les rémunérations RH non payées, amortissements, impôts et autres charges non enregistrées.");
   expect(source).toContain("Le bénéfice net ne peut donc pas encore être certifié.");
 });
 
