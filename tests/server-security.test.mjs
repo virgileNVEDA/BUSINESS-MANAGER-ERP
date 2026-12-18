@@ -200,7 +200,7 @@ test("monthly operating budgets are isolated by shop, site, month and category",
   expect(source).toContain("unique(shop,site,month,category)");
   expect(source).toContain("create index if not exists bm_budgets_shop_month_site_idx");
   expect(source).toContain("const budgets=s.staff?[]:await sql");
-  expect(source).toContain("budgets, email:row.email");
+  expect(source).toContain("documentpayments,budgets,email:row.email");
 });
 
 test("budget writes validate owner access, site, month, category and positive integer cents", () => {
@@ -217,4 +217,9 @@ test("financial report compares monthly category budgets with actual expenses", 
   expect(source).toContain("Marge budgétaire");
   expect(source).toContain("newbudget");
   expect(source).toContain("if(a==='budget')b.amount=Math.round(Number(b.amount)*100)");
+});
+
+test("budget month validation accepts a strict YYYY-MM value", () => {
+  expect(source).toContain("month text not null check(month ~ '^[0-9]{4}-(0[1-9]|1[0-2])$')");
+  expect(source).toContain("check(/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(month)");
 });
