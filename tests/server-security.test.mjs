@@ -272,3 +272,16 @@ test("Railway single-file runtime embeds the brand logo and uses valid PostgreSQ
   expect(source.split("END; $$"+String.fromCharCode(96)).length-1).toBe(5);
   expect(source).not.toContain("DO $ BEGIN");
 });
+
+
+test("ERP logo is a complete JPEG matching the public logo asset", () => {
+  const match=source.match(/const encoded="([A-Za-z0-9+/=]+)";const bytes=Uint8Array\.from/);
+  expect(match).not.toBeNull();
+  const encoded=match[1];
+  expect(encoded.length%4).toBe(0);
+  expect(encoded).toBe(readFileSync(new URL("../public/erp-virgile-logo.jpg.b64",import.meta.url),"utf8").trim());
+  const bytes=Buffer.from(encoded,"base64");
+  expect(bytes.toString("base64")).toBe(encoded);
+  expect(bytes.subarray(0,2).toString("hex")).toBe("ffd8");
+  expect(bytes.subarray(-2).toString("hex")).toBe("ffd9");
+});

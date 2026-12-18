@@ -31,3 +31,8 @@ jobs:
 
       - name: Compile application
         run: bun build server.mjs --target=bun --outdir /tmp/business-manager-erp-build
+
+      - name: Package and compile Railway function
+        run: |
+          node scripts/package-railway.mjs /tmp/erp-function.mjs
+          bun build /tmp/erp-function.mjs --target=bun --outdir /tmp/business-manager-erp-function-build
