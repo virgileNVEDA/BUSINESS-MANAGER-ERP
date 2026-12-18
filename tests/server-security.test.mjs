@@ -91,3 +91,30 @@ test("cash receipts and expenses show their recorded amount on the printable rec
   expect(source).toContain("e.a==='expense'?'Dépense':e.a==='cashin'?'Encaissement':'Total'");
   expect(source).toContain("e.description=typeof b.description==='string'");
 });
+
+test("cash opening balances are initialized once per site and payment method", () => {
+  expect(source).toContain("a==='cashopening'||a==='cashreconcile'");
+  expect(source).toContain("entry::jsonb->>'a'='cashopening'");
+  expect(source).toContain("Le solde initial de ce mode de paiement est déjà défini.");
+  expect(source).toContain("o.entry::jsonb->>'total'");
+  expect(source).toContain("m.seq>o.seq");
+});
+
+test("cash reconciliation records the theoretical balance and physical variance", () => {
+  expect(source).toContain("a==='cashreconcile'");
+  expect(source).toContain("Définissez d’abord le solde initial de ce mode de paiement.");
+  expect(source).toContain("e.expected=expected.toString();e.difference=(actual-expected).toString()");
+  expect(source).toContain("cashaccounts");
+  expect(source).toContain("actual_cents,r.expected_cents,r.difference_cents");
+  expect(source).toContain("Solde théorique : '+exactMoney(e.expected)");
+});
+
+test("cash opening and reconciliation actions are owner-only and amounts use integer cents", () => {
+  expect(source).toContain("check(!s.staff,'Accès réservé au responsable.')");
+  expect(source).toContain("if(['expense','cashin','cashopening','cashreconcile'].includes(a))b.amount=Math.round(Number(b.amount)*100)");
+  expect(source).toContain("['Espèces','Mobile Money','Carte','Virement'].includes(method)");
+});
+
+test("signed cash variances are formatted without losing the minus sign", () => {
+  expect(source).toContain("sign=n<0n?'-':'',absolute=n<0n?-n:n");
+});
