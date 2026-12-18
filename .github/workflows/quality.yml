@@ -26,5 +26,8 @@ jobs:
         with:
           bun-version: latest
 
+      - name: Run regression checks
+        run: bun test
+
       - name: Compile application
         run: bun build server.mjs --target=bun --outdir /tmp/business-manager-erp-build
