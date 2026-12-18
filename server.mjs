@@ -442,7 +442,7 @@ async function api(req){
    check(!details.email||/^\\S+@\\S+\\.\\S+$/.test(details.email),'Adresse e-mail du site invalide.')
    d.siteDetails=Array.isArray(d.siteDetails)?d.siteDetails:d.sites.map(name=>({name,province:'',city:'',territory:'',commune:'',sector:'',neighborhood:'',address:'',phone:'',email:'',manager:''}))
    if(b.mode==='update'){
-    const target=num(b.target_site);check(d.sites[target],'Site introuvable.')
+    const target=num(Number(b.target_site));check(d.sites[target],'Site introuvable.')
     check(!d.sites.some((name,i)=>i!==target&&name.toLowerCase()===details.name.toLowerCase()),'Un autre site porte déjà ce nom.')
     d.sites[target]=details.name;d.siteDetails[target]=details
    }else{
