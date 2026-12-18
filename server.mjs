@@ -208,7 +208,7 @@ async function api(req){
   sum((entry::jsonb->>'total')::numeric)::float8 as total,
   sum((entry::jsonb->>'margin')::numeric)::float8 as margin,count(*)::int as tickets
   from ledger where shop=${id} and entry::jsonb->>'a'='sale' group by 1,2`
-  const finance=await sql`select (entry::jsonb->>'site')::int as site,
+  const finance=s.staff?[]:await sql`select (entry::jsonb->>'site')::int as site,
   to_char(to_timestamp((entry::jsonb->>'date')::double precision/1000) at time zone 'Africa/Kinshasa','YYYY-MM') as month,
   coalesce(nullif(entry::jsonb->>'note',''),'Non précisé') as payment_method,
   sum((entry::jsonb->>'total')::numeric)::text as revenue_cents,
