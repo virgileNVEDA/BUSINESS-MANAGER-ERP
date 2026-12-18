@@ -150,3 +150,47 @@ test("site-level financial comparison uses recorded sales revenue and gross marg
   expect(source).toContain("v.reduce((n,x)=>n+BigInt(x.revenue_cents||0),0n)");
   expect(source).toContain("v.reduce((n,x)=>n+BigInt(x.gross_margin_cents||0),0n)");
 });
+
+test("customer and supplier master records are isolated by shop and typed", () => {
+  expect(source).toContain("create table if not exists bm_partners");
+  expect(source).toContain("check(kind in ('customer','supplier'))");
+  expect(source).toContain("unique(shop,id)");
+  expect(source).toContain("if(['partner','invoice','invoicepay'].includes(a))");
+  expect(source).toContain("check(!s.staff,'Accès réservé au responsable.')");
+});
+
+test("receivable and payable documents enforce partner type, currency and positive amounts", () => {
+  expect(source).toContain("create table if not exists bm_documents");
+  expect(source).toContain("check(kind in ('receivable','payable'))");
+  expect(source).toContain("check(amount>0)");
+  expect(source).toContain("foreign key(shop,partner_id) references bm_partners(shop,id)");
+  expect(source).toContain("La facture doit utiliser la devise de l’entreprise.");
+  expect(source).toContain("p.kind=${b.kind==='receivable'?'customer':'supplier'}");
+});
+
+test("invoice payments are transactional, idempotent and cannot exceed the outstanding balance", () => {
+  expect(source).toContain("create table if not exists bm_document_payments");
+  expect(source).toContain("unique(shop,ref)");
+  expect(source).toContain("const result=await sql.begin(async q=>");
+  expect(source).toContain("check(BigInt(amount)<=remaining,'Le règlement dépasse le solde restant.')");
+  expect(source).toContain("const cashAction=doc.kind==='receivable'?'cashin':'expense'");
+  expect(source).toContain("invoice_id:doc.id");
+});
+
+test("receivables and payables are returned with paid and outstanding balances", () => {
+  expect(source).toContain("const documents=s.staff?[]:await sql");
+  expect(source).toContain("(d.amount-coalesce(sum(pay.amount),0))::text as balance_cents");
+  expect(source).toContain("case when d.amount<=coalesce(sum(pay.amount),0) then 'Soldée'");
+  expect(source).toContain("const documentpayments=s.staff?[]:await sql");
+  expect(source).toContain("partners,documents,documentpayments");
+});
+
+test("financial dashboard exposes customer and supplier invoice workflows", () => {
+  expect(source).toContain("Comptes clients · créances");
+  expect(source).toContain("Comptes fournisseurs · dettes");
+  expect(source).toContain("newreceivable");
+  expect(source).toContain("newpayable");
+  expect(source).toContain("Enregistrer un règlement");
+  expect(source).toContain("b.document=+b.document");
+  expect(source).toContain("b.partner=+b.partner");
+});
