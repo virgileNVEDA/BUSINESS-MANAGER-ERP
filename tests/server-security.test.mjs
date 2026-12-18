@@ -88,7 +88,7 @@ test("cash management remains unavailable to employee sessions", () => {
 });
 
 test("cash receipts and expenses show their recorded amount on the printable receipt", () => {
-  expect(source).toContain("e.a==='expense'?'Dépense':e.a==='cashin'?'Encaissement':'Total'");
+  expect(source).toContain("e.a==='expense'?'Dépense':e.a==='cashin'?'Encaissement':e.a==='cashopening'?'Solde initial':e.a==='cashreconcile'?'Solde compté':'Total'");
   expect(source).toContain("e.description=typeof b.description==='string'");
 });
 
@@ -105,6 +105,7 @@ test("cash reconciliation records the theoretical balance and physical variance"
   expect(source).toContain("Définissez d’abord le solde initial de ce mode de paiement.");
   expect(source).toContain("e.expected=expected.toString();e.difference=(actual-expected).toString()");
   expect(source).toContain("cashaccounts");
+  expect(source).toContain("group by o.shop,o.seq,o.entry,r.actual_cents");
   expect(source).toContain("actual_cents,r.expected_cents,r.difference_cents");
   expect(source).toContain("Solde théorique : '+exactMoney(e.expected)");
 });
