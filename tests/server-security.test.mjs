@@ -47,3 +47,14 @@ test("operational query indexes are created idempotently", () => {
     "bm_payroll_shop_month_idx",
   ]) expect(source).toContain("create index if not exists " + index);
 });
+
+test("database rejects invalid financial and HR states on new writes", () => {
+  for (const constraint of [
+    "bm_payroll_values_nonnegative",
+    "bm_contract_salary_nonnegative",
+    "bm_attendance_departure_after_arrival",
+    "bm_leave_status_valid",
+    "bm_jobs_phase_valid",
+  ]) expect(source).toContain("ADD CONSTRAINT " + constraint);
+  expect(source).toContain("NOT VALID");
+});
