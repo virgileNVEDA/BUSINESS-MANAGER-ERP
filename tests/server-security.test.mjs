@@ -67,3 +67,7 @@ test("financial reports preserve cent precision and distinguish gross margin fro
   expect(source).toContain("Elle ne représente pas le bénéfice net.");
   expect(source).toContain("Le bénéfice net et le solde réel de caisse ne peuvent donc pas être calculés");
 });
+
+test("employee read sessions do not load owner financial reports", () => {
+  expect(source).toContain("const finance=s.staff?[]:await sql");
+});
