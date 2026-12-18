@@ -248,7 +248,7 @@ test("receipts show the selected site's address and contact details", () => {
   expect(source).toContain("function siteReceiptAddress(index)");
   expect(source).toContain("siteReceiptAddress(e.site)");
   expect(source).toContain("siteReceiptAddress(e.to)");
-  expect(source).toContain("siteDetails:data.siteDetails");
+  expect(source).toContain("siteDetails:data.siteDetails.map");
 });
 
 test("new invoices are associated with their issuing site while legacy invoices remain readable", () => {
@@ -284,4 +284,26 @@ test("ERP logo is a complete JPEG matching the public logo asset", () => {
   expect(bytes.toString("base64")).toBe(encoded);
   expect(bytes.subarray(0,2).toString("hex")).toBe("ffd8");
   expect(bytes.subarray(-2).toString("hex")).toBe("ffd9");
+});
+
+
+test("branch access preserves numeric IDs and excludes inactive sites", () => {
+  const helpers=source.split("\n").filter(x=>x.startsWith("const siteActive=")||x.startsWith("const permittedSites=")).join("\n");
+  const {siteActive,permittedSites}=new Function(helpers+";return {siteActive,permittedSites}")();
+  const data={sites:["HQ","East","West"],siteDetails:[{}, {active:false}, {}]};
+  expect(siteActive(data,0)).toBe(true);
+  expect(siteActive(data,1)).toBe(false);
+  expect(siteActive(data,5)).toBe(false);
+  expect(permittedSites(data,null)).toEqual([0,2]);
+  expect(permittedSites(data,2)).toEqual([2]);
+  expect(permittedSites(data,1)).toEqual([]);
+  expect(permittedSites({sites:["Legacy"]},null)).toEqual([0]);
+});
+
+test("branch mutation safeguards and directory are wired", () => {
+  expect(source).toContain("Conservez au moins une succursale active.");
+  expect(source).toContain("permittedSites(d,m.site_scope).includes(site)");
+  expect(source).toContain("siteActive(d,e.to)&&e.to!==site");
+  expect(source).toContain("Rapport consolidé · toutes les succursales");
+  expect(source).toContain("Ajouter une succursale");
 });
