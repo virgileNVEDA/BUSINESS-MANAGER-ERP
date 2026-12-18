@@ -263,3 +263,12 @@ test("invoices can be printed with the issuing site's address and contact detail
   expect(source).toContain("siteReceiptAddress(doc.site)");
   expect(source).toContain("btn('Imprimer la facture','printinvoice:'+x.id)");
 });
+
+
+test("Railway single-file runtime embeds the brand logo and uses valid PostgreSQL DO delimiters", () => {
+  expect(source).not.toContain("Bun.file('public/erp-virgile-logo.jpg.b64')");
+  expect(source).toMatch(/const encoded="\/9j\/[A-Za-z0-9+/=]+";const bytes=Uint8Array\.from\(atob\(encoded\)/);
+  expect(source.split("DO $$ BEGIN").length-1).toBe(5);
+  expect(source.split("END; $$"+String.fromCharCode(96)).length-1).toBe(5);
+  expect(source).not.toContain("DO $ BEGIN");
+});
