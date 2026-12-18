@@ -86,3 +86,8 @@ test("cash management remains unavailable to employee sessions", () => {
   expect(source).toContain("a==='expense'||a==='cashin'");
   expect(source).toContain("if(a==='expense'||a==='cashin')b.amount=Math.round(Number(b.amount)*100)");
 });
+
+test("cash receipts and expenses show their recorded amount on the printable receipt", () => {
+  expect(source).toContain("e.a==='expense'?'Dépense':e.a==='cashin'?'Encaissement':'Total'");
+  expect(source).toContain("e.description=typeof b.description==='string'");
+});
