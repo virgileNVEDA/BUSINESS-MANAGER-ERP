@@ -84,7 +84,7 @@ test("cash expenses and other receipts are stored as auditable ledger entries", 
 test("cash management remains unavailable to employee sessions", () => {
   expect(source).toContain("check(a==='read'||(['myprofile','leaveapply'].includes(a)");
   expect(source).toContain("a==='expense'||a==='cashin'");
-  expect(source).toContain("if(a==='expense'||a==='cashin')b.amount=Math.round(Number(b.amount)*100)");
+  expect(source).toContain("if(['expense','cashin','cashopening','cashreconcile'].includes(a))b.amount=Math.round(Number(b.amount)*100)");
 });
 
 test("cash receipts and expenses show their recorded amount on the printable receipt", () => {
