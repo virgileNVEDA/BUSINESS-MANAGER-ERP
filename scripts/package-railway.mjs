@@ -1,31 +1,20 @@
-// Package the existing single-file ERP for Railway Functions without changing behavior.
-// Usage: node scripts/package-railway.mjs /tmp/erp-function.mjs
+// Package the single-file ERP for Railway Functions. Only checked-in source is compiled.
 import {readFileSync,writeFileSync} from 'node:fs';
-import {gzipSync,gunzipSync} from 'node:zlib';
+import {brotliCompressSync,brotliDecompressSync,constants} from 'node:zlib';
 const output=process.argv[2];
-if (!output) throw new Error('Supply the output file path.');
+if(!output)throw Error('Supply the output file path.');
 const lines=readFileSync(new URL('../server.mjs',import.meta.url),'utf8').split('\n');
 const assets=['html','js'].map((name,index)=>{
-  const prefix='const '+name+'=';
-  if (!lines[index].startsWith(prefix)) throw new Error('Unexpected source format for '+name);
-  const original=JSON.parse(lines[index].slice(prefix.length));
-  const compressed=gzipSync(original,{level:9});
-  if (gunzipSync(compressed).toString('utf8')!==original) throw new Error('Asset verification failed: '+name);
-  return 'const '+name+'=decodeAsset('+JSON.stringify(compressed.toString('base64'))+')';
+ const prefix='const '+name+'=';
+ if(!lines[index].startsWith(prefix))throw Error('Unexpected source format for '+name);
+ return JSON.parse(lines[index].slice(prefix.length));
 });
-const preamble="import {gunzipSync} from 'node:zlib';\nconst decodeAsset=s=>gunzipSync(Buffer.from(s,'base64')).toString('utf8');\n";
-const bundled=lines.slice(2).join('\n');
-// Production stores the logo separately to keep run.sh below Linux's argument size limit.
-// Set ERP_BRAND_JPEG from public/erp-virgile-logo.jpg.b64 before deploying.
-// ERP_POSTER_{0..3}_{0..5}: contiguous 24000-character base64 chunks of each WebP.
-const backend=bundled.replace(/const encoded="[A-Za-z0-9+/=]+"/,"const encoded=Bun.env.ERP_BRAND_JPEG");
-// Compress the checked-in server too. Only the literal build artifact is compiled,
-// never request data, database rows, environment values or downloaded source.
-const archive=gzipSync(backend,{level:9});
-if(gunzipSync(archive).toString('utf8')!==backend)throw Error('Backend verification failed');
-const deployable=preamble+assets.join('\n')+'\n'+
-  "const start=Object.getPrototypeOf(async function(){}).constructor('html','js',decodeAsset("+
-  JSON.stringify(archive.toString('base64'))+"));\nawait start(html,js);\n";
-if(Buffer.byteLength(deployable)>97500)throw Error("Railway bundle too large");
+// The production brand is stored separately in ERP_BRAND_JPEG to keep the run argument small.
+const backend=lines.slice(2).join('\n').replace(/const encoded="[A-Za-z0-9+/=]+"/,"const encoded=Bun.env.ERP_BRAND_JPEG");
+const original=JSON.stringify([...assets,backend]);
+const archive=brotliCompressSync(original,{params:{[constants.BROTLI_PARAM_QUALITY]:11,[constants.BROTLI_PARAM_MODE]:constants.BROTLI_MODE_TEXT}});
+if(brotliDecompressSync(archive).toString('utf8')!==original)throw Error('Package verification failed');
+const deployable="import {brotliDecompressSync} from 'node:zlib';\nconst [html,js,source]=JSON.parse(brotliDecompressSync(Buffer.from("+JSON.stringify(archive.toString('base64'))+",'base64')).toString('utf8'));\nconst start=Object.getPrototypeOf(async function(){}).constructor('html','js',source);\nawait start(html,js);\n";
+if(Buffer.byteLength(deployable)>97500)throw Error('Railway bundle too large: '+Buffer.byteLength(deployable));
 writeFileSync(output,deployable);
 console.log('Packaged Railway function:',Buffer.byteLength(deployable),'bytes');

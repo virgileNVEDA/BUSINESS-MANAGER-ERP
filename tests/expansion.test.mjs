@@ -60,3 +60,18 @@ test('public offline shell never caches API responses and local endpoint stays l
  expect(ui).toContain('signupStart')
  expect(ui).toContain('supportInbox')
 })
+
+test('production design and videos survive reconciliation with consolidated filters',()=>{
+ const html=JSON.parse(file[0].slice(11))
+ expect(html).toContain('id="boot"')
+ expect(ui).toContain('function identityMark()')
+ expect(ui).toContain('function watchClip(i)')
+ expect(ui).toContain('function animateFigures()')
+ expect(ui).toContain('if(inGeneral(x.site))map.set')
+ expect(ui).toContain('weekView()')
+ expect(ui).toContain('stockMeter(true)')
+ expect(src).toContain('/videos/guide-mobile.mp4')
+ expect(src).toContain('bm_video_20261219')
+ expect(src).toContain("media-src 'self' blob:")
+ expect(src).toContain('https://erpvirgile.com')
+})
