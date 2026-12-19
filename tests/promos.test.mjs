@@ -82,20 +82,46 @@ test('tenant footer, partner details and desktop navigation',()=>{
  expect(ui.fields({logo:'existing'})).not.toContain('name="listed" checked')
  expect(ui.desktopMenu).toContain('sector:8')
 })
-test('partner strip rotates, pauses and opens the clicked business',async()=>{
- let tick,opened=false
- const children=[{offsetWidth:200},{}],pause={},strip={children,firstElementChild:children[0],matches:()=>false,scrollWidth:416,clientWidth:230,scrollLeft:0,scrollTo:({left})=>{strip.scrollLeft=left}}
- const box={isConnected:true,querySelector:s=>s==='.logos'?strip:pause}
- const dialog={showModal:()=>{opened=true}}
- const doc={querySelector:s=>s==='#directory'?box:s==='dialog'?dialog:{}}
- const mount=new Function('document','crypto','fetch','matchMedia','setInterval',js.split('document.onclick=')[0]+';return mountDirectory')(doc,{randomUUID:()=>''},async()=>({ok:true,json:async()=>[{name:'Shop'},{name:'B',intro:'Impression'}]}),()=>({matches:false}),fn=>{tick=fn})
- await mount()
- tick()
- expect(strip.scrollLeft).toBe(216)
- pause.onclick()
- tick()
- expect(strip.scrollLeft).toBe(216)
- children[1].onclick()
- expect(opened).toBe(true)
- expect(dialog.innerHTML).toContain('Impression')
+test('partner strip moves with one shop, loops with many, pauses and opens the chosen shop',async()=>{
+ for(const many of [false,true]){
+  let opened=false
+  const group={offsetWidth:many?510:140,cloneNode:()=>({setAttribute(){},children:[]})}
+  const track={classList:{toggle:(k,v)=>track[k]=v},firstElementChild:group,style:{},children:[group],append:x=>track.children.push(x)}
+  const strip={firstElementChild:track,clientWidth:320,classList:{toggle:(k,v)=>strip[k]=v}}
+  const pause={},box={isConnected:true,querySelector:s=>s==='.logos'?strip:pause}
+  const dialog={showModal:()=>{opened=true}}
+  const doc={querySelector:s=>s==='#directory'?box:s==='dialog'?dialog:{}}
+  const mount=new Function('document','crypto','fetch','matchMedia',js.split('document.onclick=')[0]+';return mountDirectory')(doc,{randomUUID:()=>''},async()=>({ok:true,json:async()=>many?[{name:'Shop'},{name:'B',intro:'Impression'}]:[{name:'A',intro:'Impression'}]}),()=>({matches:false}))
+  await mount()
+  expect(track.drift).toBe(!many)
+  expect(track.children.length).toBe(many?2:1)
+  expect(parseFloat(track.style.animationDuration)>0).toBe(true)
+  expect(strip.stopped).toBe(false)
+  pause.onclick()
+  expect(strip.stopped).toBe(true)
+  strip.onclick({target:{closest:()=>({dataset:{partner:many?'1':'0'}})}})
+  expect(opened).toBe(true)
+  expect(dialog.innerHTML).toContain('Impression')
+ }
+})
+test('branches and agents collapse independently and PVC has photo, QR and two exact pages',()=>{
+ const agent={id:1,full_name:'A & B',photo:'data:image/jpeg;base64,/9j/2Q==',role_name:'Gestionnaire',site_scope:0}
+ const sample={name:'Société',sites:['Site 1','Site 2'],siteDetails:[{manager:'Responsable 1'}],team:[agent],shopId:1}
+ const ui=new Function('document','crypto','sample',js.split('document.onclick=')[0]+';d=sample;return {teamPanel,branchPanel,staffCard,pvcFile,badgeQR}')({querySelector:()=>null,createElement:()=>({getContext:()=>({measureText:()=>({width:10})})})},{randomUUID:()=>''},sample)
+ for(const [html,n] of [[ui.teamPanel(),1],[ui.branchPanel(),2]]){
+  expect(html.split('<details class="fold"').length).toBe(n+1)
+  expect(html).toContain('</summary>')
+  expect(html).toContain('class="ops"')
+  expect(html).not.toContain(' open>')
+ }
+ const card=ui.staffCard(agent)
+ expect(card).toContain('A &amp; B')
+ expect(card).toContain(agent.photo)
+ expect(card).toContain('AG-0001-00001')
+ expect(card.split('class="pvc"').length).toBe(3)
+ expect(card).toContain(ui.badgeQR('AG-0001-00001'))
+ expect(ui.staffCard({...agent,photo:''})).toContain('PHOTO AGENT')
+ const pdf=new TextDecoder().decode(ui.pvcFile(['a','b']))
+ expect(pdf).toContain('/Count 2')
+ expect(pdf.split('/MediaBox [0 0 242.64567 153.01417]').length).toBe(3)
 })
