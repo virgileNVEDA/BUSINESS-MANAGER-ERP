@@ -9,6 +9,8 @@ test('home, assistance, sign in and admin visibility',()=>{
  expect(root.innerHTML).toContain('id="promos"')
  expect(root.innerHTML).toContain('tel:+243821573199')
  const checkNetworks=()=>{
+  expect(root.innerHTML).toContain('</nav></div><div role="contentinfo"')
+  expect(source).toContain('.networks{position:sticky;bottom:0;display:flex;flex-flow:row nowrap;justify-content:center;')
   const footer=root.innerHTML.split('role="contentinfo"')[1].split('</div>')[0]
   expect(footer).not.toContain('https://')
   expect(root.innerHTML.split('class="networks"').length).toBe(2)
