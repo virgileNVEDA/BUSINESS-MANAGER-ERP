@@ -11,7 +11,7 @@ function fixture(){
 test('public footer is the last element, with useful links kept inside it',()=>{
  const {root}=fixture(),s=root.innerHTML
  expect((s.match(/role="contentinfo"/g)||[]).length).toBe(1)
- expect(s).toMatch(/<div role="contentinfo" class="helpbar public-end"[\s\S]*<nav class="seoLinks"[\s\S]*<\/nav><\/div><\/div><\/div>$/)
+ expect(s).toMatch(/<div role="contentinfo" class="helpbar public-end"[\s\S]*<nav class="seoLinks"[\s\S]*<\/nav><\/div><\/div>$/)
  expect(s).not.toContain('utilityPanel')
  expect(s).toContain('href="/concepteur/virgile-nveda-mangbau"')
  expect(s).toContain('data-act="install"')
