@@ -35,3 +35,10 @@ Le catalogue de traductions est inclus dans `server.mjs` pour l'installation loc
 `/tmp/erp-function.mjs.locale.json`, contenant les variables publiques
 `ERP_UI_TRANSLATIONS_*`. Appliquer ces variables au même service Railway avant
 de déployer la fonction compilée. Elles ne contiennent aucune clé API.
+
+### Notifications Malipo signées
+
+- Sandbox : `https://erpvirgile.com/webhooks/malipo/<id-entreprise>/sandbox` ; variable Railway `MALIPO_WEBHOOK_SECRET_SHOP_<id-entreprise>_SANDBOX`.
+- Live : `https://erpvirgile.com/webhooks/malipo/<id-entreprise>/live` ; variable Railway `MALIPO_WEBHOOK_SECRET_SHOP_<id-entreprise>_LIVE`.
+- Dans Malipo, modifier l’endpoint de l’environnement voulu et copier son secret de signature (64 caractères hexadécimaux) dans la variable correspondante. Ne pas utiliser la clé API ici. Relancer le test : l’historique doit afficher HTTP 204. `503` indique un secret absent ou mal formaté ; `400`, une signature, une date ou un événement invalide.
+- Les notifications signées sont enregistrées une seule fois par entreprise et environnement. Seuls l’identifiant et le type d’événement sont conservés, sans le corps du paiement. Le webhook ne crée pas de règlement et ne modifie pas le statut des factures.

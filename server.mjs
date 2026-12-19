@@ -975,6 +975,39 @@ async function assistant(b,id,staff){
 }
 
 await sql`create table if not exists bm_checkout(shop int not null references shops(id), ref text not null, document int not null, amount bigint not null, currency text not null, sandbox boolean not null, session_id text, url text, status text not null default 'creating', created timestamptz default now(), primary key(shop,ref),unique(shop,session_id),foreign key(shop,document) references bm_documents(shop,id))`
+await sql`create table if not exists bm_malipo_webhook_receipts(shop int not null references shops(id) on delete cascade, environment text not null check(environment in ('sandbox','live')), event_id text not null, event_type text not null, received_at timestamptz not null default now(), primary key(shop,environment,event_id))`
+async function storeMalipoEvent(shop,environment,event){
+ await sql`insert into bm_malipo_webhook_receipts(shop,environment,event_id,event_type) values(${shop},${environment},${event.id},${event.type}) on conflict(shop,environment,event_id) do nothing`
+}
+
+const {createHmac:malipoHmac,timingSafeEqual:malipoEqual}=await import('node:crypto')
+function verifyMalipoEvent(raw,headers,secret,now=Date.now()){
+ const timestamp=headers.get('x-webhook-timestamp')||''
+ const signature=headers.get('x-webhook-signature')||''
+ const instant=Date.parse(timestamp)
+ if(!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(timestamp)||!Number.isFinite(instant)||Math.abs(now-instant)>300000||!/^[a-f0-9]{64}$/.test(signature))return null
+ const expected=malipoHmac('sha256',secret).update(timestamp+'.','utf8').update(raw).digest()
+ if(!malipoEqual(expected,Buffer.from(signature,'hex')))return null
+ let event
+ try{event=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw))}catch{return null}
+ if(!event||event.object!=='event'||typeof event.id!=='string'||!/^[A-Za-z0-9_-]{1,150}$/.test(event.id)||typeof event.type!=='string'||!/^[a-z][a-z0-9_.-]{0,99}$/.test(event.type))return null
+ return {id:event.id,type:event.type}
+}
+async function receiveMalipoWebhook(req,shop,environment){
+ if(localMode)return new Response(null,{status:404})
+ if(req.method!=='POST')return new Response(null,{status:405,headers:{Allow:'POST'}})
+ const key='MALIPO_WEBHOOK_SECRET_SHOP_'+shop+(environment==='sandbox'?'_SANDBOX':'_LIVE')
+ const secret=Bun.env[key]
+ if(!/^[a-f0-9]{64}$/.test(secret||''))return new Response(null,{status:503})
+ if(!/^application\/json(?:\s*;|$)/i.test(req.headers.get('content-type')||''))return new Response(null,{status:415})
+ const raw=Buffer.from(await req.arrayBuffer())
+ if(raw.length>65536)return new Response(null,{status:413})
+ const event=verifyMalipoEvent(raw,req.headers,secret)
+ if(!event)return new Response(null,{status:400})
+ await storeMalipoEvent(shop,environment,event)
+ return new Response(null,{status:204})
+}
+
 const malipoKey=id=>Bun.env['MALIPO_API_KEY_SHOP_'+id]?.trim()||''
 async function malipo(action,b,id){
  const key=malipoKey(id)
@@ -1161,6 +1194,8 @@ await designerInit()
 Bun.serve({hostname:localMode?'127.0.0.1':'0.0.0.0',port:Number(Bun.env.PORT||8080),maxRequestBodySize:262144,async fetch(req){
  try{
   const u=new URL(req.url)
+  const malipoWebhook=u.pathname.match(/^\/webhooks\/malipo\/([1-9]\d{0,8})\/(sandbox|live)$/)
+  if(malipoWebhook)return await receiveMalipoWebhook(req,Number(malipoWebhook[1]),malipoWebhook[2])
    if(localMode&&u.pathname.startsWith('/videos/'))return u.pathname.endsWith('.webp')?Response.redirect(new URL('/brand-logo.jpg',req.url),302):new Response(null,{status:404})
    if((req.method==='GET'||req.method==='HEAD')&&['/videos/decouverte.mp4','/videos/tutoriel.mp4','/videos/guide-mobile.mp4'].includes(u.pathname)){
  const clip=u.pathname.includes('guide-mobile')?4:u.pathname.includes('tutoriel')?1:0, size=[7130592,15554316,0,0,11311974][clip],step=196608
