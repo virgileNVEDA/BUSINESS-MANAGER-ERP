@@ -8,7 +8,17 @@ test('home, assistance, sign in and admin visibility',()=>{
  client.landing()
  expect(root.innerHTML).toContain('id="promos"')
  expect(root.innerHTML).toContain('tel:+243821573199')
+ const checkNetworks=()=>{
+  const footer=root.innerHTML.split('role="contentinfo"')[1].split('</div>')[0]
+  expect(footer).not.toContain('https://')
+  expect(root.innerHTML.split('class="networks"').length).toBe(2)
+  expect(root.innerHTML.split('class="network ').length).toBe(7)
+  expect(root.innerHTML.split('class="networks"')[1].split('</nav>')[0].split('<svg').length).toBe(7)
+  expect(root.innerHTML).not.toContain('social-float')
+ }
+ checkNetworks()
  client.auth(true)
+ checkNetworks()
  expect(root.innerHTML).toContain('Connexion à mon espace')
  expect(root.innerHTML).toContain('mailto:nvedamangbauvirgile@gmail.com')
  expect(client.team(false)).not.toContain('promoAdmin')
