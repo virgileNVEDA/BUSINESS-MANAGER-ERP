@@ -28,3 +28,10 @@ bun test
 bun build server.mjs --target=bun --outdir /tmp/erp-build
 node scripts/package-railway.mjs /tmp/erp-function.mjs
 ```
+
+### Déploiement Railway de l'interface multilingue
+Le catalogue de traductions est inclus dans `server.mjs` pour l'installation locale.
+`node scripts/package-railway.mjs /tmp/erp-function.mjs` produit aussi
+`/tmp/erp-function.mjs.locale.json`, contenant les variables publiques
+`ERP_UI_TRANSLATIONS_*`. Appliquer ces variables au même service Railway avant
+de déployer la fonction compilée. Elles ne contiennent aucune clé API.

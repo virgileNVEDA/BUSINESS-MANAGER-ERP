@@ -53,7 +53,7 @@ test('payment keys are tenant-specific and confirmation never writes ledger dire
 test('public offline shell never caches API responses and local endpoint stays loopback',()=>{
  expect(src).toContain("hostname:localMode?'127.0.0.1':'0.0.0.0'")
  expect(src).toContain("e.request.method!=='GET'")
- expect(src).toContain('!assets.includes(u.pathname)')
+ expect(src).toContain('!assets.includes(u.pathname+u.search)')
  expect(src).toContain("u.pathname==='/sitemap.xml'")
  expect(ui).toContain('generalScope')
  expect(ui).toContain('requestReport')
