@@ -37,7 +37,7 @@ test('stock rights isolate source stock, forbid unrelated actions and record one
  expect(info.products[0].stock).toEqual({0:12})
  expect(info.products[0].cost).toBe(undefined)
  expect(info.destinations).toEqual(['A','B',''])
- for(const patch of [{site:1,to:0},{to:2},{to:0},{action:'count'},{action:'in'},{action:'sale'},{action:'settings'},{lines:[{i:0,qty:13}]}]){
+ for(const patch of [{site:1,to:0},{to:2},{to:0},{action:'count'},{action:'in'},{action:'sale'},{action:'expense'},{action:'cashin'},{action:'cashopening'},{action:'cashreconcile'},{action:'settings'},{lines:[{i:0,qty:13}]}]){
   expect((await f.action({...b,...patch})).status).toBe(400)
  }
  expect(f.log.length).toBe(0)

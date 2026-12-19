@@ -288,7 +288,7 @@ async function api(req){
  if(s.staff){
   const [member]=await sql`select id,login,full_name,role_name,can_track,permissions from bm_staff where shop=${id} and id=${s.staff}`
   check(member,"Compte indisponible.")
-  check(a==='read'||stockRight(member.permissions,a)||(['myprofile','leaveapply'].includes(a)&&member.permissions?.[a]===true)||(member.can_track&&['job','phase'].includes(a)&&member.permissions?.[a]===true),"Accès non autorisé.")
+  check(a==='read'||(['myprofile','leaveapply'].includes(a)&&member.permissions?.[a]===true)||(member.can_track&&['job','phase'].includes(a)&&member.permissions?.[a]===true)||stockRight(member.permissions,a),"Accès non autorisé.")
   if(a==='myprofile'){await sql`update bm_staff set full_name=${str(b.full_name)} where shop=${id} and id=${s.staff}`;return reply({ok:true})}
  }
  if(a==='contractstaff'){
