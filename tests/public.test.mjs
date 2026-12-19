@@ -16,7 +16,7 @@ test('account registration only in collapsed menu and all internal links have a 
  for(const link of s.matchAll(/href="#([^"]+)"/g))expect(s).toContain('id="'+link[1]+'"')
  for(const id of ['apropos','contact','questions','fonctions','secteurs','directory'])expect(s).toContain('id="'+id+'"')
  await client.click('join')
- expect(root.innerHTML).toContain('data-action="join"')
+ expect(root.innerHTML).toContain('data-action="signupStart"')
 })
 test('each sector opens a preview and a standalone sample transfer without registration',async()=>{
  const {root,client,dialog}=sample()
