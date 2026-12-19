@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import {createHmac} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+const source=readFileSync(new URL('../server.mjs',import.meta.url),'utf8');
+const storeCode=source.slice(source.indexOf('await sql`create table if not exists bm_malipo_webhook_receipts'),source.indexOf('const {createHmac:malipoHmac'));
+const helper=source.slice(source.indexOf('const {createHmac:malipoHmac'),source.indexOf('const malipoKey=id=>'));
+const route=source.slice(source.indexOf('const malipoWebhook=u.pathname.match'),source.indexOf('if(localMode&&u.pathname.startsWith'));
+
+const secret='a'.repeat(64), other='b'.repeat(64), logs=[];
+const make=new (Object.getPrototypeOf(async function(){}).constructor)('Bun','storeMalipoEvent','localMode',helper+'\nreturn receiveMalipoWebhook');
+const h=await make({env:{MALIPO_WEBHOOK_SECRET_SHOP_7_SANDBOX:secret,MALIPO_WEBHOOK_SECRET_SHOP_8_SANDBOX:other}},async(...args)=>logs.push(args),false);
+const body='{"object":"event", "type":"charge.succeeded","id":"evt_test_1"}', now=new Date().toISOString();
+const req=(data=body,s=secret,time=now,method='POST',headers={})=>new Request('https://erpvirgile.com/webhooks/malipo/7/sandbox',{method,headers:{'content-type':'application/json','x-webhook-timestamp':time,'x-webhook-signature':createHmac('sha256',s).update(time+'.'+data).digest('hex'),...headers},...(method==='POST'?{body:data}:{})});
+assert.equal((await h(req(),7,'sandbox')).status,204);
+assert.deepEqual(logs,[[7,'sandbox',{id:'evt_test_1',type:'charge.succeeded'}]]);
+assert.equal((await h(req(),8,'sandbox')).status,400);
+assert.equal((await h(req(),7,'live')).status,503);
+assert.equal((await h(req(body,secret,new Date(Date.now()-600000).toISOString()),7,'sandbox')).status,400);
+assert.equal((await h(req(body,secret,now,'POST',{'x-webhook-signature':'0'.repeat(64)}),7,'sandbox')).status,400);
+assert.equal((await h(req('{"object":"event"}'),7,'sandbox')).status,400);
+assert.equal((await h(req(body,secret,now,'GET'),7,'sandbox')).status,405);
+assert.equal((await h(req(body,secret,now,'POST',{'content-type':'text/plain'}),7,'sandbox')).status,415);
+assert.equal((await h(req('x'.repeat(65537)),7,'sandbox')).status,413);
+assert.equal(logs.length,1);
+assert.match(storeCode,/on conflict\(shop,environment,event_id\) do nothing/);
+assert.match(route,/sandbox\|live/);
+console.log('11 vérifications webhook réussies (données et secrets fictifs)');
