@@ -1,0 +1,30 @@
+# ERP Virgile — Business Manager ERP
+
+Application web Bun + PostgreSQL. Les données restent dans la base configurée pour cette instance.
+
+## Démarrage local (Windows, macOS, Linux)
+
+1. Installer Bun et PostgreSQL (versions maintenues), puis démarrer PostgreSQL. Créer une base et un utilisateur **distincts de la production**, avec mot de passe fort. Ex.: base `erp_local`.
+2. Télécharger le dépôt ZIP depuis GitHub et le décompresser. Ouvrir un terminal dans le dossier.
+3. Copier `.env.local.example` vers `.env.local` et renseigner `DATABASE_URL` et un code local aléatoire de 6 à 12 chiffres. Ne jamais réutiliser les identifiants Railway. Ne pas distribuer ce fichier.
+4. Linux/macOS : `bash scripts/start-local.sh`. Windows PowerShell : `bun --env-file=.env.local server.mjs`.
+5. Ouvrir http://127.0.0.1:8080. Créer une entreprise locale avec l'adresse e-mail et le code de l'opérateur local. Modifier le code ou retirer l'autorisation d'inscription locale après création des comptes.
+
+Une fois les prérequis installés, cette instance fonctionne sans Internet. Elle n'utilise pas la base de production et ne synchronise pas automatiquement ses écritures avec le cloud. Les comptes et données sont indépendants; sauvegarder PostgreSQL régulièrement. L'accès HTTP est limité au loopback; ne pas exposer le port sur le réseau. Les invitations par e-mail, paiements en ligne et fournisseurs Internet nécessitent une connexion. La PWA publique met en cache uniquement la coquille publique; les données de compte ne sont jamais stockées dans le cache du navigateur. Elle ne permet donc pas de créer une vente sur le cloud hors connexion.
+
+## Production (Railway)
+
+- `BREVO_API_KEY` et `ERP_MAIL_FROM` : expéditeur Brevo vérifié. Un code d'inscription par e-mail précède la création de l'entreprise. Les codes expirent et sont à usage unique; l'activation réelle nécessite Brevo.
+- `ERP_PUBLIC_URL` : URL HTTPS canonique, sans slash final; utilisée pour les liens e-mail, le sitemap et le retour des paiements.
+- `ERP_CONTACT_EMAIL` : boîte de réception du support (par défaut l'expéditeur). Les demandes sont également conservées dans PostgreSQL. `BM_ADMIN_SHOP_ID` est le seul compte pouvant voir les messages du support.
+- `MALIPO_API_KEY_SHOP_<identifiant de l'entreprise>` : clé **propre au marchand**, d'abord sandbox (`sk_test_…`), puis live après validation. Aucun compte marchand global partagé. Les sessions hébergées Mobile Money / carte se créent depuis les factures clients, et leur statut est vérifié par l'API Malipo. Carte en USD et rail autorisé. La vérification ne comptabilise pas automatiquement le règlement : le responsable rapproche la transaction et enregistre le règlement une seule fois. Les tests sandbox ne constituent jamais un encaissement réel.
+- `ERP_OLLAMA_URL` et `ERP_OLLAMA_MODEL` facultatifs : instance Ollama administrée par l'exploitant. Sans modèle, l'assistant métier gratuit répond aux questions prédéfinies et calcule les données autorisées en temps réel. La question de l'utilisateur est envoyée au modèle optionnel; ne pas inclure de données sensibles.
+- Configurer `RECAPTCHA_SITE_KEY` et `RECAPTCHA_SECRET_KEY` pour la case Google reCAPTCHA v2; le domaine doit correspondre à `ERP_PUBLIC_URL`. À défaut, un défi arithmétique à usage unique et des limites de tentatives restent actifs, notamment en local.
+- Les langues FR, EN-US, LN, SW, LUA ont un sélecteur persistant et une traduction des principaux contrôles. Les formulaires détaillés, documents, messages serveur et données de gestion restent en français à ce stade; les traductions locales doivent être validées par des locuteurs.
+- `/robots.txt` et `/sitemap.xml` exposent l'entrée publique. Soumettre le sitemap via Google Search Console et Bing Webmaster Tools après le déploiement. Aucune indexation ni visibilité dans un assistant IA n'est garantie.
+
+```sh
+bun test
+bun build server.mjs --target=bun --outdir /tmp/erp-build
+node scripts/package-railway.mjs /tmp/erp-function.mjs
+```
