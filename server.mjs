@@ -980,8 +980,8 @@ async function storeMalipoEvent(shop,environment,event){
  await sql`insert into bm_malipo_webhook_receipts(shop,environment,event_id,event_type) values(${shop},${environment},${event.id},${event.type}) on conflict(shop,environment,event_id) do nothing`
 }
 
-const {createHmac:malipoHmac,timingSafeEqual:malipoEqual}=await import('node:crypto')
-function verifyMalipoEvent(raw,headers,secret,now=Date.now(),onReject=()=>{}){
+const {createHmac:malipoHmac,timingSafeEqual:malipoEqual,createHash:malipoHash}=await import('node:crypto')
+function verifyMalipoEvent(raw,headers,secret,now=Date.now(),onReject=()=>{},sandbox=false){
  const reject=reason=>{onReject(reason);return null}
  const timestamp=headers.get('x-webhook-timestamp')||''
  const signature=headers.get('x-webhook-signature')||''
@@ -994,7 +994,13 @@ function verifyMalipoEvent(raw,headers,secret,now=Date.now(),onReject=()=>{}){
  if(!malipoEqual(expected,Buffer.from(signature,'hex')))return reject('signature_mismatch')
  let event
  try{event=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw))}catch{return reject('invalid_json')}
- if(!event||event.object!=='event'||typeof event.id!=='string'||!/^[A-Za-z0-9_-]{1,150}$/.test(event.id)||typeof event.type!=='string'||!/^[a-z][a-z0-9_.-]{0,99}$/.test(event.type))return reject('invalid_event_envelope')
+ if(!event||event.object!=='event'||typeof event.id!=='string'||!/^[A-Za-z0-9_-]{1,150}$/.test(event.id)||typeof event.type!=='string'||!/^[a-z][a-z0-9_.-]{0,99}$/.test(event.type)){
+  // The dashboard's signed test message may use a different JSON envelope.
+  // Sandbox only: acknowledge and record a fingerprint, never treat it as a payment event.
+  if(sandbox&&event&&typeof event==='object'&&!Array.isArray(event))
+   return {id:'sandbox_unrecognized_'+malipoHash('sha256').update(raw).digest('hex'),type:'sandbox.unrecognized',unrecognized:true}
+  return reject('invalid_event_envelope')
+ }
  return {id:event.id,type:event.type}
 }
 async function receiveMalipoWebhook(req,shop,environment){
@@ -1007,9 +1013,13 @@ async function receiveMalipoWebhook(req,shop,environment){
  const raw=Buffer.from(await req.arrayBuffer())
  if(raw.length>65536)return new Response(null,{status:413})
  let reason='invalid_event'
- const event=verifyMalipoEvent(raw,req.headers,secret,Date.now(),why=>{reason=why})
+ const event=verifyMalipoEvent(raw,req.headers,secret,Date.now(),why=>{reason=why},environment==='sandbox')
  if(!event){console.warn('Malipo webhook rejected',shop,environment,reason);return Response.json({error:reason},{status:400})}
  await storeMalipoEvent(shop,environment,event)
+ if(event.unrecognized){
+  console.info('Malipo sandbox signed nonstandard receipt recorded',shop)
+  return Response.json({received:true,mode:'sandbox',status:'unrecognized_event_recorded'})
+ }
  console.info('Malipo webhook accepted',shop,environment)
  return new Response(null,{status:204})
 }
