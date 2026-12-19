@@ -1059,6 +1059,8 @@ return Response.redirect(new URL('/brand-logo.jpg',req.url),302)
 }
   if(req.method==='GET'&&u.pathname==='/manifest.webmanifest')return new Response(JSON.stringify({name:'ERP Virgile',short_name:'ERP Virgile',start_url:'/',scope:'/',display:'standalone',background_color:'#f5f7fb',theme_color:'#123d91',icons:[{src:'/brand-logo.jpg',sizes:'220x220',type:'image/jpeg'},{src:'/app-icon.svg',sizes:'any',type:'image/svg+xml',purpose:'any'}]}),{headers:{...headers,'Content-Type':'application/manifest+json'}})
   if(req.method==='GET'&&u.pathname==='/sw.js')return new Response(swSource,{headers:{...headers,'Content-Type':'application/javascript'}})
+  // Google Search Console ownership verification (public, exact file path).
+  if((req.method==='GET'||req.method==='HEAD')&&u.pathname==='/google80f5c63f728ae157.html')return new Response(req.method==='HEAD'?null:'google-site-verification: google80f5c63f728ae157.html',{headers:{...headers,'Content-Type':'text/html; charset=utf-8'}})
   if(req.method==='GET'&&u.pathname==='/robots.txt')return new Response('User-agent: *\nAllow: /\nDisallow: /api\nSitemap: '+publicOrigin+'/sitemap.xml\n',{headers:{...headers,'Content-Type':'text/plain'}})
   if(req.method==='GET'&&u.pathname==='/sitemap.xml')return new Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>'+publicOrigin.replaceAll('&','&amp;').replaceAll('<','&lt;')+'/</loc></url></urlset>',{headers:{...headers,'Content-Type':'application/xml'}})
   if(u.pathname==='/health'){await sql`select 1`;return reply({ok:true})}
