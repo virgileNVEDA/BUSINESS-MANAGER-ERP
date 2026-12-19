@@ -2,8 +2,8 @@ import {test,expect} from 'bun:test'
 import {readFileSync} from 'node:fs'
 const file=readFileSync(new URL('../server.mjs',import.meta.url),'utf8').split('\n')
 const html=JSON.parse(file[0].slice(11)),js=JSON.parse(file[1].slice(9))
-const backend=file.slice(2).join('\n'),block=backend.slice(backend.indexOf('const seoPages='),backend.indexOf('Bun.serve({hostname:'))
-const api=new Function('html','js','publicOrigin','publicSlides',block+';return {seoPages,seoSitemap,seoPage,seoHome,seoLanguageScript,seoSlides}')(html,js,'https://erpvirgile.com',async()=>[{id:-2,title:'Pharmacie'},{id:7,title:'Photo <test>'}])
+const backend=file.slice(2).join('\n'),block=backend.slice(backend.indexOf('const seoPages='),backend.indexOf('await designerInit()'))
+const api=new Function('html','js','publicOrigin','publicSlides',block+';return {seoPages,seoSitemap,seoPage,seoHome,seoLanguageScript,seoSlides,designerDefault,designerLinks,designerPage}')(html,js,'https://erpvirgile.com',async()=>[{id:-2,title:'Pharmacie'},{id:7,title:'Photo <test>'}])
 test('sitemap uses real independent pages and image references, no private paths',async()=>{
  const slides=await api.seoSlides(),map=api.seoSitemap(slides)
  expect(Object.keys(api.seoPages).length).toBe(8)
@@ -40,4 +40,11 @@ test('static presentation language module is valid and does not initialize priva
  expect(source).toContain('chooseLanguage')
  expect(source).not.toContain('startSession()')
  expect(source).not.toContain("api('read'")
+})
+test('designer portfolio adds stable indexable profile, CV and project URLs',()=>{
+ const data={profile:api.designerDefault,photos:[{id:1,caption:'Portrait <test>'}],updated:'2026-12-19T20:00:00Z'}
+ const map=api.seoSitemap([],data)
+ for(const path of api.designerLinks(data)){expect(map).toContain('<loc>https://erpvirgile.com'+path+'</loc>');const page=api.designerPage(path,data);expect(page).toContain('index,follow');expect(page).toContain('Virgile NVEDA MANGBAU');expect(page).not.toContain('Portrait <test>')}
+ expect(map).toContain('/photos/concepteur/virgile-nveda-1.jpg')
+ expect(api.seoHome()).toContain('href="/concepteur/virgile-nveda-mangbau"')
 })
