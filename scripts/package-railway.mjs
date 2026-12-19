@@ -17,7 +17,7 @@ JSON.parse(locale[1]);
 const localeBlob=pack(locale[1]).toString('base64');
 const localeVars=Object.fromEntries((localeBlob.match(/.{1,6000}/g)||[]).map((part,i)=>['ERP_UI_TRANSLATIONS_'+i,part]));
 const htmlBlob=pack(assets[0]).toString('base64');
-const htmlVars=Object.fromEntries(htmlBlob.match(/.{1,6000}/g).map((part,i)=>['ERP_PUBLIC_HTML_'+i,part]));
+const htmlVars=Object.fromEntries(htmlBlob.match(/.{1,6000}/g).map((part,i)=>['ERP_PUBLIC_HTML_V2_'+i,part]));
 const htmlHash=createHash('sha256').update(assets[0]).digest('hex');
 writeFileSync(output+'.locale.json',JSON.stringify({...localeVars,...htmlVars}));
 assets[0]='';

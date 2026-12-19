@@ -32,7 +32,7 @@ test('public pages have independent metadata and contain real pictures and navig
  expect(api.seoHome()).toContain('"@type":"Organization"')
  expect(api.seoHome()).toContain('href="https://erpvirgile.com/"')
  expect(js).toContain("['/galerie','Galerie']")
- expect(js).toContain('seoLinks()+utilityBar()')
+ expect(js).toContain('learnMore+socialDock+');expect(js).not.toContain('root.innerHTML+=seoLinks()+utilityBar()')
 })
 test('static presentation language module is valid and does not initialize private ERP session',()=>{
  const source=api.seoLanguageScript()
