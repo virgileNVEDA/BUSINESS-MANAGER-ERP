@@ -796,18 +796,33 @@ async function subscriptionNotices(){
  }catch(e){console.error('Abonnements',e.code||e.name)}finally{noticeRunning=false}
 }
 
+function publicGuide(question){
+ const q=question.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+ if(/stock|inventaire|marchandise/.test(q))return 'La gestion des stocks consiste à suivre les entrées, les sorties et les quantités disponibles. Dans ERP Virgile, choisissez une succursale, enregistrez vos produits, puis consultez les stocks et les mouvements pour éviter les ruptures.'
+ if(/vente|caisse|facture|recu|imprim/.test(q))return 'ERP Virgile permet de gérer les ventes en CDF ou en USD et de produire les reçus. Connectez-vous à votre espace puis ouvrez le module de vente ou de caisse selon vos autorisations.'
+ if(/succursale|magasin|site|agent|equipe/.test(q))return 'Chaque entreprise peut organiser ses succursales et ses agents. Le responsable configure les sites, les affectations et les autorisations personnalisées dans son espace.'
+ if(/compte|inscription|connexion|mot de passe|espace/.test(q))return 'Sur la page d’accueil, ouvrez le menu de connexion ou de création d’espace. Si votre compte existe, utilisez votre adresse e-mail et la récupération du mot de passe si nécessaire.'
+ if(/rapport|journal|bilan/.test(q))return 'Consultez les rapports dans votre espace selon vos droits. Vous pouvez suivre les opérations par période et par succursale.'
+ if(/contact|assistance|support/.test(q))return 'Contactez l’assistance ERP Virgile depuis la rubrique Contact de la page d’accueil.'
+ return 'Virgile AI est momentanément indisponible pour les questions générales. Je peux néanmoins vous renseigner sur les stocks, les ventes, les succursales, les comptes, les rapports et l’assistance ERP Virgile.'
+}
 async function publicAI(req,b){
  throttle('publicAI:'+(req.headers.get('x-real-ip')||'anon'),10)
  throttle('publicAI:global',60)
  check(typeof b.question==='string'&&b.question.trim().length>1&&b.question.length<=500,'Question vide ou trop longue.')
- const fallback='Virgile AI est momentanément indisponible. Pour les questions sur ERP Virgile, consultez les fonctionnalités ou contactez le support.'
- if(Bun.env.AI_ENABLED!=='true'||Bun.env.AI_PROVIDER!=='gemini'||!Bun.env.GEMINI_API_KEY)return reply({answer:fallback,mode:'guide'})
+ const fallback=()=>reply({answer:publicGuide(b.question),mode:'guide'})
+ const key=(Bun.env.GEMINI_API_KEY||'').trim()
+ if(Bun.env.AI_ENABLED!=='true'||Bun.env.AI_PROVIDER!=='gemini'||!key){
+  console.warn('Virgile AI configuration: enabled='+String(Bun.env.AI_ENABLED==='true')+' providerGemini='+String(Bun.env.AI_PROVIDER==='gemini')+' keyPresent='+String(!!key))
+  return fallback()
+ }
  try{
  const model=Bun.env.GEMINI_MODEL||'gemini-2.5-flash'
- const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':Bun.env.GEMINI_API_KEY},body:JSON.stringify({systemInstruction:{parts:[{text:'Tu es Virgile AI, assistant ERP Virgile. Réponds dans la langue de la question. Aide sur la gestion commerciale et les questions générales. Ne prétends jamais accéder aux données privées, ni exécuter des opérations. Ne demande pas de secrets. Ne fabrique pas de tarifs ou de fonctionnalités.'}]},contents:[{role:'user',parts:[{text:b.question}]}],generationConfig:{maxOutputTokens:1024}}),signal:AbortSignal.timeout(20000)})
- if(r.ok){const x=await r.json();const answer=x.candidates?.[0]?.content?.parts?.filter(p=>!p.thought).map(p=>p.text||'').join('');if(answer)return reply({answer:answer.slice(0,6000),mode:'gemini'})}
- }catch{}
- return reply({answer:fallback,mode:'guide'})
+ const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({systemInstruction:{parts:[{text:'Tu es Virgile AI, assistant ERP Virgile. Réponds dans la langue de la question. Aide sur la gestion commerciale et les questions générales. Ne prétends jamais accéder aux données privées, ni exécuter des opérations. Ne demande pas de secrets. Ne fabrique pas de tarifs ou de fonctionnalités.'}]},contents:[{role:'user',parts:[{text:b.question}]}],generationConfig:{maxOutputTokens:1024}}),signal:AbortSignal.timeout(20000)})
+ if(r.ok){const x=await r.json();const answer=x.candidates?.[0]?.content?.parts?.filter(p=>!p.thought).map(p=>p.text||'').join('');if(answer)return reply({answer:answer.slice(0,6000),mode:'gemini'});console.warn('Virgile AI: Gemini returned no answer')}
+ else console.warn('Virgile AI: Gemini HTTP '+r.status)
+ }catch(e){console.warn('Virgile AI: upstream connection failed')}
+ return fallback()
 }
 
 async function api(req){
