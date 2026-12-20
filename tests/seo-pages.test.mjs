@@ -48,3 +48,16 @@ test('designer portfolio adds stable indexable profile, CV and project URLs',()=
  expect(map).toContain('/photos/concepteur/virgile-nveda-1.jpg')
  expect(api.seoHome()).toContain('href="/concepteur/virgile-nveda-mangbau"')
 })
+
+test('official square logo is the favicon and sitemap image for every public page',async()=>{
+ const data={profile:api.designerDefault,photos:[],updated:'2026-12-19T20:00:00Z'},slides=await api.seoSlides(),map=api.seoSitemap(slides,data)
+ const favicon='<link rel="icon" type="image/jpeg" sizes="220x220" href="/brand-logo.jpg">'
+ const paths=[...Object.keys(api.seoPages),...api.designerLinks(data)]
+ for(const path of paths){
+  const page=path==='/'?api.seoHome():Object.hasOwn(api.seoPages,path)?api.seoPage(path,slides):api.designerPage(path,data)
+  expect(page.slice(page.indexOf('<head>'),page.indexOf('</head>'))).toContain(favicon)
+  expect(page.match(/rel="icon"/g)).toHaveLength(1)
+  const entry=map.split('<url>').find(x=>x.startsWith('<loc>https://erpvirgile.com'+path+'</loc>'))
+  expect(entry).toContain('<image:loc>https://erpvirgile.com/brand-logo.jpg</image:loc>')
+ }
+})
