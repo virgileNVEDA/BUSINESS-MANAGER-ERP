@@ -50,3 +50,18 @@ de déployer la fonction compilée. Elles ne contiennent aucune clé API.
 - Le mode **Mon espace** conserve les réponses métier filtrées par les droits et refuse les pièces jointes. La lecture vocale dépend des voix du navigateur ; dans ce mode, seule une voix locale correspondant à la langue sélectionnée est autorisée. Les sessions et fichiers en préparation sont effacés lors de la fermeture ou du changement de mode.
 - La dictée est soumise à la compatibilité du navigateur et à la disponibilité des langues. Cette version ne fournit pas de conversation audio bidirectionnelle continue ni d’analyse Word/Excel.
 - Vérification sans dépendance externe : `node --test tests/virgile-ai.test.mjs`.
+
+### Moko Afrika / FreshPay — Mobile Money (intégration parallèle à Malipo)
+
+L’intégration concerne les factures clients (compte marchand de chaque entreprise) et les abonnements ERP (compte marchand de la plateforme). Les quatre portefeuilles documentés sont M-Pesa, Airtel Money, Orange Money et Afrimoney. Les factures peuvent être en USD ou CDF ; les abonnements ERP restent en USD.
+
+**Configuration Railway** (secrets serveur, jamais dans les pages publiques ni dans GitHub) :
+
+- `MOKO_PLATFORM_MODE=simulation` : test local sans débit, ni accès au fournisseur, ni écriture comptable, ni prolongation d’abonnement. Pour une entreprise particulière, utiliser `MOKO_SHOP_<id>_MODE=simulation`. Sans variable, le fournisseur reste désactivé.
+- Après approbation de Moko et validation de son environnement Mobile Money de test, configurer séparément `MOKO_PLATFORM_MERCHANT_ID` et `MOKO_PLATFORM_MERCHANT_SECRET` pour les abonnements, ou `MOKO_SHOP_<id>_MERCHANT_ID` et `MOKO_SHOP_<id>_MERCHANT_SECRET` pour les factures de cette entreprise. Le champ Mobile Money du fournisseur s’appelle `merchant_secrete`.
+- L’encaissement réel exige également `MOKO_LIVE_ENABLED=true` et le mode `live` du compte marchand concerné. **Ne pas activer avant validation externe**. L’API de collecte/verify utilise exclusivement `https://api.gofreshpay.com/api/v1/gateway`. Ne pas employer les endpoints sandbox des cartes bancaires pour un test Mobile Money ; demander au fournisseur les identifiants et les conditions de test spécifiques.
+- Une réponse initiale acceptée n’est jamais comptabilisée. La vérification authentifiée compare référence, opérateur, devise, montant, numéro de payeur (empreinte), identifiant fournisseur et action `debit`. Un résultat confirmé n’est comptabilisé qu’une seule fois dans une transaction de base de données. Un écart de solde, d’échéance, de prix ou de site entraîne l’état de rapprochement requis, sans modifier les finances. Une requête incertaine n’est jamais relancée automatiquement.
+- Le client peut interroger le statut ; un écran de résultat ouvert vérifie toutes les dix secondes, jusqu’à 12 fois. Les callbacks Mobile Money non signés ne sont pas utilisés pour créditer les comptes. Une intégration des callbacks signés pourra être étudiée avec les identifiants de Moko.
+- Vérification des régressions : `node --test tests/*.test.mjs`. Les tests Moko utilisent des réponses fournisseurs et requêtes SQL simulées ; aucun argent ne circule. Le rapprochement des frais/commissions et des divergences réelles nécessite un examen administratif.
+
+Documentation officielle : https://docs.gofreshpay.com/mobile-money/overview et https://docs.gofreshpay.com/mobile-money/verify .
