@@ -16,8 +16,8 @@ test('trial one month, price and version, expiration, manual suspension',()=>{
  assert.equal(billState(sub,c,'2027-01-26').blocked,true);
  assert.equal(billState({...sub,active:false},{...c,restricted:false}).blocked,true);
  assert.notEqual(signupQuote(c,1).version,signupQuote({...c,trialMonths:2},1).version);
- assert.ok(s.includes('active=true,trial_until=null'));
- assert.ok(s.includes('greatest(due,'));
+ assert.ok(s.includes('active=true,trial_until=case when trial_until>='));
+ assert.ok(s.includes('const start=sub.due>today?sub.due:today'));
 });
 test('offline stock operations are projected and conflicts stop before submission',()=>{
  const code=j.slice(j.indexOf('function projectDrafts('),j.indexOf('async function enqueueDraft('));
