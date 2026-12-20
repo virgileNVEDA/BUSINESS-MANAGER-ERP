@@ -291,11 +291,44 @@ function staffInventory(data,p,allowed){
  if(!p?.stock)return {}
  return {currency:data.currency,...(p.sale===true?{identity:Object.fromEntries(['address','phone','official_email','rccm','national_id','tax_id','extra','manager','manager_role'].filter(k=>data.identity?.[k]).map(k=>[k,data.identity[k]]))}:{}),products:data.products.map(x=>x.archived||x.deleted?{name:'',cat:'',archived:true,stock:{}}:({name:x.name,cat:x.cat,barcode:x.barcode||'',archived:false,...(p.sale===true?{price:x.price}:{}),stock:Object.fromEntries(allowed.map(i=>[i,x.stock[i]||0]))})),destinations:p.transfer?data.sites.map((n,i)=>siteActive(data,i)?n:''):[]}
 }
+// Consistent transactional mail, readable in Gmail, Outlook and mobile clients.
+// Text and links are escaped; codes remain real selectable text, never an image.
+const mailEscape=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const mailParagraph=v=>mailEscape(v).replace(/\r?\n/g,'<br>')
+function mailUrl(value){
+ try{const u=new URL(value);return u.protocol==='https:'?mailEscape(u.href):''}catch{return ''}
+}
+function transactionalEmail(o){
+ const title=mailEscape(o.title||'Notification ERP Virgile'),preheader=mailEscape(o.preview||'Un nouveau message de votre espace ERP Virgile.')
+ const paragraphs=(Array.isArray(o.body)?o.body:[o.body||'']).filter(Boolean).map(t=>'<p style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#344e6a;overflow-wrap:anywhere;word-break:break-word;">'+mailParagraph(t)+'</p>').join('')
+ const url=mailUrl(o.actionUrl),action=url&&o.actionLabel?'<table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" style="margin:22px auto;"><tr><td align="center" bgcolor="#1254b6" style="border-radius:9px;"><a href="'+url+'" target="_blank" style="display:inline-block;padding:15px 24px;border:1px solid #1254b6;border-radius:9px;color:#ffffff;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;text-decoration:none;">'+mailEscape(o.actionLabel)+'</a></td></tr></table>':''
+ const code=o.code!=null?'<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:22px 0 8px;"><tr><td align="center" bgcolor="#edf5ff" style="background-color:#edf5ff;border:1px solid #c7dbf7;border-radius:12px;padding:21px 10px;"><p style="margin:0 0 8px;font-size:12px;line-height:1.4;color:#28558a;font-weight:bold;letter-spacing:1.1px;">CODE DE VÉRIFICATION</p><div style="font:700 40px/1.2 Arial,Helvetica,sans-serif;letter-spacing:5px;color:#123d80;mso-line-height-rule:exactly;white-space:nowrap;">'+mailEscape(o.code)+'</div></td></tr></table>':''
+ const expiry=o.expiry?'<p style="margin:7px 0 22px;text-align:center;font-size:13px;line-height:1.5;color:#4a6380;font-weight:bold;">'+mailEscape(o.expiry)+'</p>':''
+ const details=o.details?.length?'<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:18px 0;background:#f2f6fc;border:1px solid #dbe5f2;border-radius:10px;">'+o.details.map(([k,v])=>'<tr><td style="padding:11px 13px;color:#546a84;font-size:13px;line-height:1.5;border-bottom:1px solid #e0e8f3;">'+mailEscape(k)+'</td><td align="right" style="padding:11px 13px;color:#143b6c;font-size:14px;line-height:1.5;font-weight:bold;border-bottom:1px solid #e0e8f3;overflow-wrap:anywhere;word-break:break-word;">'+mailEscape(v)+'</td></tr>').join('')+'</table>':''
+ const instruction=o.instruction?'<p style="margin:0 0 18px;font-size:15px;line-height:1.65;color:#344e6a;">'+mailParagraph(o.instruction)+'</p>':''
+ const notice=o.warning?'<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:22px 0 0;"><tr><td bgcolor="#fff8e9" style="background-color:#fff8e9;border-left:3px solid #e1a52b;border-radius:5px;padding:13px 14px;color:#614c27;font-size:13px;line-height:1.6;"><strong style="display:block;color:#4a3819;margin-bottom:4px;">'+mailEscape(o.warningTitle||'Pour votre sécurité')+'</strong>'+mailParagraph(o.warning)+'</td></tr></table>':''
+ return '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>'+title+'</title><style>@media only screen and (max-width:600px){.ev-mail-outer{padding:12px 9px!important}.ev-mail-body{padding:24px 18px!important}.ev-mail-title{font-size:24px!important}.ev-mail-brand{padding:19px 15px!important}} </style></head><body style="margin:0;padding:0;background-color:#edf3fa;font-family:Arial,Helvetica,sans-serif;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;color:#173353;">'
+  +'<div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;mso-hide:all;">'+preheader+'</div>'
+  +'<table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" bgcolor="#edf3fa" style="width:100%;background:#edf3fa;"><tr><td class="ev-mail-outer" align="center" style="padding:28px 12px;">'
+  +'<!--[if mso]><table role="presentation" width="560" align="center"><tr><td><![endif]--><table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto;width:100%;background:#fff;border:1px solid #d9e4f2;border-radius:14px;"><tr><td class="ev-mail-brand" align="center" bgcolor="#ffffff" style="padding:25px 22px 18px;background:#ffffff;border-radius:13px 13px 0 0;">'
+  +'<table role="presentation" border="0" cellspacing="0" cellpadding="0" align="center"><tr><td width="56" align="center" valign="middle" style="padding-right:11px;"><img src="https://erpvirgile.com/brand-logo.jpg" width="48" height="48" alt="Logo ERP Virgile" style="display:block;border:0;border-radius:50%;width:48px;height:48px;background:#ffffff;"></td><td align="left" valign="middle" style="font-family:Arial,Helvetica,sans-serif;"><strong style="display:block;font-size:22px;line-height:1.2;color:#123d80;letter-spacing:-.5px;">ERP Virgile</strong><span style="display:block;font-size:10px;line-height:1.6;font-weight:bold;letter-spacing:2px;color:#3e689f;">ERP SOLUTIONS</span></td></tr></table></td></tr>'
+  +'<tr><td><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;"><tr><td width="60%" height="4" bgcolor="#1756b8" style="font-size:0;line-height:0;">&nbsp;</td><td width="20%" height="4" bgcolor="#e9b73c" style="font-size:0;line-height:0;">&nbsp;</td><td width="20%" height="4" bgcolor="#b6252f" style="font-size:0;line-height:0;">&nbsp;</td></tr></table></td></tr>'
+  +'<tr><td class="ev-mail-body" bgcolor="#ffffff" style="padding:30px 32px 28px;background:#ffffff;"><h1 class="ev-mail-title" style="margin:0 0 20px;text-align:center;font-size:28px;line-height:1.2;letter-spacing:-.65px;color:#102f56;">'+title+'</h1>'+paragraphs+code+expiry+details+instruction+action+notice+'</td></tr>'
+  +'<tr><td align="center" bgcolor="#f5f8fc" style="padding:18px 17px;border-top:1px solid #dce5f1;border-radius:0 0 13px 13px;background:#f5f8fc;"><p style="margin:0 0 4px;color:#123d80;font-size:13px;font-weight:bold;">ERP Virgile &nbsp;·&nbsp; Kinshasa, RDC</p><p style="margin:0;font-size:12px;line-height:1.7;color:#506a88;"><a style="color:#174e98;text-decoration:none;" href="https://erpvirgile.com/">erpvirgile.com</a> &nbsp;·&nbsp; <a style="color:#174e98;text-decoration:none;white-space:nowrap;" href="tel:+243821573199">+243 821 573 199</a></p><p style="margin:8px 0 0;font-size:11px;line-height:1.6;color:#62758d;">Cet e-mail est une notification transactionnelle d’ERP Virgile.</p></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>'
+}
+function signupEmail(code){
+ return {title:'Confirmez votre adresse e-mail',preview:'Utilisez votre code de vérification. Il est valable 15 minutes.',body:['Bonjour,','Vous avez demandé la création d’un espace ERP Virgile. Pour vérifier votre adresse e-mail et poursuivre votre inscription, utilisez le code ci-dessous.'],code,expiry:'Valable 15 minutes · Usage unique',instruction:'Saisissez ce code dans l’écran de vérification de votre inscription.',warning:'Ne partagez jamais ce code, même avec l’assistance. Si vous n’avez pas demandé la création d’un espace, ignorez simplement cet e-mail.'}
+}
 function mailContent(email,purpose,token,shop){
- const title=({activate:'Activer mon accès',reset:'Choisir un nouveau mot de passe',confirm:'Confirmer mon adresse'})[purpose]
+ const config=({
+  activate:{title:'Activez votre compte',subject:'Activez votre compte',action:'Activer mon compte',intro:'Un responsable vous invite à rejoindre un espace de travail sur ERP Virgile. Activez votre compte et choisissez votre mot de passe personnel.'},
+  reset:{title:'Réinitialisez votre mot de passe',subject:'Réinitialisation de votre mot de passe',action:'Choisir mon nouveau mot de passe',intro:'Une demande de réinitialisation du mot de passe de votre compte ERP Virgile a été effectuée.'},
+  confirm:{title:'Confirmez votre adresse e-mail',subject:'Confirmation de votre adresse e-mail',action:'Confirmer mon adresse',intro:'Une demande de confirmation de cette adresse e-mail a été effectuée pour un espace ERP Virgile.'}
+ })[purpose]
  const link=(Bun.env.ERP_PUBLIC_URL||'https://erpvirgile.com').replace(/\/$/,'')+'/#mail/'+purpose+'/'+token
- const text='Bonjour,\n\nERP Virgile · Espace nº '+shop+'\n'+title+' : '+link+'\n\nLien personnel à usage unique, valable 30 minutes. Si vous ne reconnaissez pas cette demande, ignorez ce message. Ne communiquez jamais votre mot de passe.\n\nAssistance ERP Virgile · +243 821573199'
- return {sender:{name:'ERP Virgile',email:fromAddress},to:[{email}],subject:'ERP Virgile · '+title,textContent:text,htmlContent:'<div style="font:16px/1.6 Arial;color:#102c50;max-width:550px;margin:auto"><div style="background:#092958;color:white;border-bottom:4px solid #efbc55;padding:22px"><b>ERP Virgile</b> · Espace nº '+shop+'</div><p>Bonjour,</p><p>Ce lien personnel est valable <b>30 minutes</b> et ne peut être utilisé qu’une fois.</p><p><a style="display:inline-block;background:#1254b6;color:white;padding:12px 18px;border-radius:8px;text-decoration:none" href="'+link+'">'+title+'</a></p><p>Si vous ne reconnaissez pas cette demande, ignorez ce message. Ne communiquez jamais votre mot de passe.</p><hr><small>Assistance ERP Virgile · +243 821573199</small></div>'}
+ const warning='Ce lien est personnel. Ne le transmettez pas. Si vous ne reconnaissez pas cette demande, ignorez cet e-mail. Ne communiquez jamais votre mot de passe.'
+ const text='Bonjour,\n\n'+config.intro+'\n\nERP Virgile · Espace nº '+shop+'\n'+config.action+' : '+link+'\n\nLien valable 30 minutes, à usage unique.\n'+warning+'\n\nAssistance ERP Virgile · +243 821 573 199 · https://erpvirgile.com/'
+ return {sender:{name:'ERP Virgile',email:fromAddress},to:[{email}],subject:'ERP Virgile · '+config.subject,textContent:text,htmlContent:transactionalEmail({title:config.title,preview:'Votre lien personnel est valable 30 minutes.',body:['Bonjour,',config.intro],details:[['Espace ERP Virgile','Nº '+shop]],actionLabel:config.action,actionUrl:link,expiry:'Lien valable 30 minutes · Usage unique',warning})}
 }
 async function dispatchLink(shop,member,email,purpose){
  if(purpose!=='confirm')await requireUniqueAccountEmail(sql,email)
@@ -447,7 +480,7 @@ async function confirmClosedReport(id,site,kind,start,shop,email){
   try{
    const label={day:'journalier',week:'hebdomadaire',month:'mensuel',year:'annuel'}[kind]
    check(mailReady,'Service e-mail non configuré.')
-   await sendMailMessage(email,'ERP Virgile · Rapport '+label+' confirmé','Bonjour, le rapport '+label+' de votre espace ERP Virgile, pour la période du '+start+' au '+claimed.end_day+' (succursale : '+shop.sites[site]+'), a été confirmé par le responsable. Consultez et imprimez le rapport dans votre espace sécurisé : '+publicOrigin+'/')
+   await sendMailMessage(email,'ERP Virgile · Rapport '+label+' confirmé','Bonjour, le rapport '+label+' de votre espace ERP Virgile, pour la période du '+start+' au '+claimed.end_day+' (succursale : '+shop.sites[site]+'), a été confirmé par le responsable. Consultez et imprimez le rapport dans votre espace sécurisé : '+publicOrigin+'/',{title:'Votre rapport '+label+' est confirmé',preview:'Le rapport de votre succursale est disponible.',body:['Bonjour,','Le responsable a confirmé le rapport '+label+'. Vous pouvez le consulter et l’imprimer dans votre espace ERP Virgile.'],details:[['Succursale',shop.sites[site]],['Période',start+' au '+claimed.end_day]],actionLabel:'Consulter mon espace',actionUrl:publicOrigin+'/'})
   }catch(e){status='failed';console.warn('Notification rapport non confirmée',id,kind,e.name)}
   await sql`update bm_report_confirmations set mail_status=${status},sent_at=case when ${status}='sent' then now() else null end where shop=${id} and site=${site} and kind=${kind} and starts=${start}::date`
  }
@@ -866,7 +899,7 @@ async function subscriptionNotices(){
   let ok=true
   for(const r of rows){const state=billState(r,cfg);if(state.days>cfg.warning||state.days < -cfg.grace-1)continue
    const [claim]=await sql`insert into bm_subscription_notices(shop,due,day) values(${r.shop},${r.due},${today}) on conflict do nothing returning shop`;if(!claim)continue
-   try{const resp=await fetch('https://api.brevo.com/v3/smtp/email',{method:'POST',headers:{'api-key':Bun.env.BREVO_API_KEY,'content-type':'application/json'},body:JSON.stringify({sender:{name:'ERP Virgile',email:fromAddress},to:[{email:r.email}],subject:'ERP Virgile · Abonnement '+state.status,textContent:'Votre abonnement ERP Virgile : '+(r.amount/100).toFixed(2)+' USD. Échéance : '+r.due+'. Statut : '+state.status+'. Connectez-vous sur https://erpvirgile.com/ ou contactez l’assistance pour régulariser. Aucun prélèvement automatique.'}),signal:AbortSignal.timeout(10000)});if(!resp.ok)throw Error('Mail');await audit(r.shop,null,null,'subscriptionNotice','succès')}catch(e){ok=false;await sql`delete from bm_subscription_notices where shop=${r.shop} and due=${r.due} and day=${today}`}
+   try{const amount=(r.amount/100).toFixed(2)+' USD';await sendMailMessage(r.email,'ERP Virgile · Abonnement '+state.status,'Votre abonnement ERP Virgile : '+amount+'. Échéance : '+r.due+'. Statut : '+state.status+'. Connectez-vous sur https://erpvirgile.com/ ou contactez l’assistance pour régulariser. Aucun prélèvement automatique.',{title:'Votre abonnement ERP Virgile',preview:'Consultez les informations et l’échéance de votre abonnement.',body:['Bonjour,','Voici les informations relatives à votre abonnement. Vous pouvez consulter son état et le régulariser depuis votre espace.'],details:[['Montant',amount],['Échéance',r.due],['Statut',state.status]],actionLabel:'Consulter mon abonnement',actionUrl:publicOrigin+'/',warningTitle:'Information de paiement',warning:'Aucun prélèvement automatique. Effectuez vos paiements uniquement selon les instructions disponibles dans votre espace ERP Virgile.'});await audit(r.shop,null,null,'subscriptionNotice','succès')}catch(e){ok=false;await sql`delete from bm_subscription_notices where shop=${r.shop} and due=${r.due} and day=${today}`}
   }
   if(ok)lastNoticeDay=today
  }catch(e){console.error('Abonnements',e.code||e.name)}finally{noticeRunning=false}
@@ -1527,9 +1560,10 @@ async function human(req,b){
  const [row]=await sql`delete from bm_challenges where id=${b.challenge} and expires>now() returning answer`
  check(row&&row.answer===hash(b.challenge+':'+b.answer),'Vérification anti-robot incorrecte ou expirée. Réessayez.')
 }
-async function sendMailMessage(email,subject,textContent){
+async function sendMailMessage(email,subject,textContent,presentation={}){
  check(mailReady,'Service e-mail indisponible. Contactez l’assistance.')
- const r=await fetch('https://api.brevo.com/v3/smtp/email',{method:'POST',headers:{'api-key':Bun.env.BREVO_API_KEY,'content-type':'application/json'},body:JSON.stringify({sender:{name:'ERP Virgile',email:fromAddress},to:[{email}],subject,textContent}),signal:AbortSignal.timeout(10000)})
+ const htmlContent=transactionalEmail({title:subject.replace(/^ERP Virgile\s*·\s*/,''),body:[textContent],...presentation})
+ const r=await fetch('https://api.brevo.com/v3/smtp/email',{method:'POST',headers:{'api-key':Bun.env.BREVO_API_KEY,'content-type':'application/json'},body:JSON.stringify({sender:{name:'ERP Virgile',email:fromAddress},to:[{email}],subject,textContent,htmlContent}),signal:AbortSignal.timeout(10000)})
  check(r.ok&&(await r.json()).messageId,'Envoi e-mail non confirmé. Réessayez.')
 }
 async function signupStart(req,b){
@@ -1542,7 +1576,7 @@ async function signupStart(req,b){
  // A local deployment may only initialize via an operator-controlled bootstrap code.
  const actual=localMode?Bun.env.ERP_LOCAL_SIGNUP_CODE:code
  check(typeof actual==='string'&&/^\d{6,12}$/.test(actual),'Initialisation locale : configurez ERP_LOCAL_SIGNUP_CODE.')
- if(!localMode)await sendMailMessage(email,'ERP Virgile · Code de création','Votre code de vérification : '+code+'\nValable 15 minutes. Ne le communiquez à personne.')
+ if(!localMode)await sendMailMessage(email,'ERP Virgile · Votre code de vérification','Bonjour,\n\nPour confirmer votre adresse e-mail et poursuivre la création de votre espace ERP Virgile, saisissez le code suivant : '+code+'\n\nValable 15 minutes, à usage unique. Ne communiquez ce code à personne. Si vous n’avez pas demandé cette inscription, ignorez ce message.\n\nAssistance ERP Virgile · https://erpvirgile.com/ · +243 821 573 199',signupEmail(code))
  await sql`insert into bm_signup(email,digest,nonce,expires) values(${email},${hash(nonce+':'+actual)},${nonce},now()+interval '15 minutes') on conflict(email) do update set digest=excluded.digest,nonce=excluded.nonce,expires=excluded.expires,attempts=0,verified=null`
  return reply({ok:true,local:localMode})
 }
@@ -1564,7 +1598,7 @@ async function contact(req,b){
  check(typeof b.message==='string'&&b.message.trim().length>=10&&b.message.length<=2000,'Message de 10 à 2 000 caractères requis.')
  throttle('contact:'+email,5)
  const [row]=await sql`insert into bm_contact_messages(name,email,subject,message) values(${name},${email},${subject},${b.message.trim()}) returning id`
- if(mailReady)try{await sendMailMessage(Bun.env.ERP_CONTACT_EMAIL||fromAddress,'ERP Virgile · Contact #'+row.id,name+' ('+email+')\n'+subject+'\n'+b.message)}catch{console.error('Notification contact non envoyée')}
+ if(mailReady)try{await sendMailMessage(Bun.env.ERP_CONTACT_EMAIL||fromAddress,'ERP Virgile · Contact #'+row.id,name+' ('+email+')\n'+subject+'\n'+b.message,{title:'Nouveau message de contact',preview:'Un nouveau message a été envoyé depuis le site ERP Virgile.',body:['Un visiteur a envoyé un message depuis le formulaire de contact.',b.message.trim()],details:[['Expéditeur',name],['E-mail',email],['Objet',subject]]})}catch{console.error('Notification contact non envoyée')}
  return reply({ok:true,id:row.id})
 }
 async function assistant(b,id,staff){
