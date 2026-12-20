@@ -31,7 +31,7 @@ test('dossier distinct et affectation sur un ou plusieurs sites actifs',()=>{
  assert.deepEqual(permittedSites(d,memberScope({scope_sites:[],site_scope:null})),[]);
  assert.deepEqual(permittedSites(d,memberScope({scope_sites:null,site_scope:null})),[0,2]);
 });
-test('migration, access gates, no permanent deletion and credential safeguards',()=>{
+test('migration, access gates, agent deletion confined to full platform purge and credential safeguards',()=>{
  assert.ok(s.includes("add column if not exists assigned boolean not null default true"));
  assert.ok(s.includes("generated always as ('AG-'"));
  assert.ok(s.includes('bm_staff_phone_idx on bm_staff(shop,phone)'));
@@ -44,7 +44,11 @@ test('migration, access gates, no permanent deletion and credential safeguards',
  assert.ok(s.includes('must_change_password=false,temporary_until=null'));
  assert.ok(s.includes('permittedSites(d,memberScope(m))'));
  assert.ok(s.includes("scopeAllows(memberScope(m),e.site)"));
- assert.ok(!s.includes('delete from bm_staff where shop='));
+ const purge=s.slice(s.indexOf('async function purgeCompany('),s.indexOf('async function platformAction('));
+ assert.equal((s.match(/delete from bm_staff where shop=/g)||[]).length,1);
+ assert.ok(purge.includes('delete from bm_staff where shop='));
+ assert.ok(s.includes('await purgeCompany(q,target,v.email)'));
+ assert.ok(s.includes("check(!isPlatform(target,null),'Le compte de la plateforme est protégé.')"));
  assert.ok(j.includes('Téléphone, matricule ou adresse e-mail'));
  assert.ok(j.includes('data-agent-combo'));
  assert.ok(j.includes('staffAssign'));
