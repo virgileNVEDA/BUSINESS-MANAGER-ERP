@@ -19,7 +19,7 @@ test('billing tiers and five day warning/grace',()=>{
  expect(state('2026-12-20').status).toBe('à payer aujourd’hui')
  expect(state('2026-12-15').blocked).toBe(false)
  expect(state('2026-12-14').blocked).toBe(true)
- expect(a.billState({active:false,due:'2026-12-14',amount:1000},c,'2026-12-20').blocked).toBe(false)
+ expect(a.billState({active:false,due:'2026-12-14',amount:1000},c,'2026-12-20').blocked).toBe(true)
  expect(a.billState(null,c,'2026-12-20').blocked).toBe(false)
 })
 test('privileged route and subscription gate are checked server side; no password in platform response',()=>{

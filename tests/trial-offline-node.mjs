@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+const s=readFileSync(new URL('../server.mjs',import.meta.url),'utf8');
+const j=JSON.parse(s.split('\n')[1].slice(9));
+const b=s.slice(s.indexOf('const platformDefaults='),s.indexOf('function adminInteger'));
+const {platformDefaults,billState,signupQuote}=new Function('Bun','kinDay','sql','hash',b+';return {platformDefaults,billState,signupQuote}')({env:{}},()=> '2026-12-20',null,x=>createHash('sha256').update(x).digest('hex'));
+test('trial one month, price and version, expiration, manual suspension',()=>{
+ const c={...platformDefaults,single:1000};
+ assert.equal(c.trialMonths,1);
+ const sub={active:true,due:'2027-01-20',trial_until:'2027-01-20',amount:1000};
+ assert.equal(billState(sub,c,'2026-12-20').status,'essai gratuit');
+ assert.equal(billState(sub,c,'2027-01-15').status,'échéance proche');
+ assert.equal(billState(sub,c,'2027-01-25').blocked,false);
+ assert.equal(billState(sub,c,'2027-01-26').blocked,true);
+ assert.equal(billState({...sub,active:false},{...c,restricted:false}).blocked,true);
+ assert.notEqual(signupQuote(c,1).version,signupQuote({...c,trialMonths:2},1).version);
+ assert.ok(s.includes('active=true,trial_until=null'));
+ assert.ok(s.includes('greatest(due,'));
+});
+test('offline stock operations are projected and conflicts stop before submission',()=>{
+ const code=j.slice(j.indexOf('function projectDrafts('),j.indexOf('async function enqueueDraft('));
+ const project=new Function(code+';return projectDrafts')();
+ const entries=[['0:0',5],['0:1',0]];
+ const transfer={action:'transfer',site:0,to:1,lines:[{i:0,qty:3}]};
+ const counts=project(entries,[transfer]);
+ assert.equal(counts.get('0:0'),2);assert.equal(counts.get('0:1'),3);
+ assert.throws(()=>project(counts,[{action:'sale',site:0,lines:[{i:0,qty:3}]}]),/insuffisant/);
+ assert.throws(()=>project(counts,[{action:'count',site:0,lines:[{i:0,qty:3,old:5}]}]),/diffère/);
+ assert.ok(s.includes("b.offlineScope===String(id)+':'+String(s.staff||0)"));
+ assert.ok(s.includes('!b.offlineScope||line.name===p.name'));
+ assert.ok(j.includes("crypto.subtle.generateKey({name:'AES-GCM',length:256},false"));
+ assert.ok(j.includes("await queueStore('delete',row.ref)"));
+ assert.ok(j.includes("if(!result?.ok)throw Error"));
+});
