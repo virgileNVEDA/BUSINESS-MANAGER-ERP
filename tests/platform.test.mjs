@@ -27,6 +27,6 @@ test('privileged route and subscription gate are checked server side; no passwor
  expect(s).toContain("if(a.startsWith('platform'))return platformAction(a,b,id,s.staff)")
  expect(s).toContain("if(!isPlatform(id,s.staff)){const bill=await billingFor(id)")
  expect(s).toContain("unique(shop,reference),unique(shop,due)")
- expect(s).toContain("select id,email,data from shops where id=")
+ expect(s).toContain("select id,email,data,archived_at from shops where id=")
  expect(s).not.toContain("select id,email,pass,data from shops where id=")
 })
