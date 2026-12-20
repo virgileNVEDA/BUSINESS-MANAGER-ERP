@@ -179,7 +179,7 @@ await sql.begin(async q=>{
  await q`create table if not exists bm_account_email_registry(email text primary key,holders integer not null check(holders>0))`
  await q`delete from bm_account_email_registry`
  await q`insert into bm_account_email_registry(email,holders) select email,count(*)::int from (select nullif(lower(btrim(email)),'') as email from shops union all select nullif(lower(btrim(email)),'') as email from bm_staff) a where email is not null group by email`
- await q`CREATE OR REPLACE FUNCTION bm_account_email_guard() RETURNS trigger LANGUAGE plpgsql AS $
+ await q`CREATE OR REPLACE FUNCTION bm_account_email_guard() RETURNS trigger LANGUAGE plpgsql AS $$
  DECLARE old_mail text; new_mail text;
  BEGIN
   IF TG_OP <> 'INSERT' THEN old_mail := nullif(lower(btrim(OLD.email)),''); END IF;
@@ -194,19 +194,19 @@ await sql.begin(async q=>{
    IF NOT FOUND THEN DELETE FROM bm_account_email_registry WHERE email=old_mail AND holders=1; END IF;
   END IF;
   RETURN NULL;
- END; $`
- await q`DO $ BEGIN
+ END; $$`
+ await q`DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname='bm_shops_account_email_guard' AND tgrelid='shops'::regclass AND NOT tgisinternal) THEN
    CREATE TRIGGER bm_shops_account_email_guard AFTER INSERT OR UPDATE OF email OR DELETE ON shops FOR EACH ROW EXECUTE FUNCTION bm_account_email_guard();
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname='bm_staff_account_email_guard' AND tgrelid='bm_staff'::regclass AND NOT tgisinternal) THEN
    CREATE TRIGGER bm_staff_account_email_guard AFTER INSERT OR UPDATE OF email OR DELETE ON bm_staff FOR EACH ROW EXECUTE FUNCTION bm_account_email_guard();
   END IF;
- END; $`
+ END; $$`
  // Transaction-local verification of the actual database trigger; no user account is created.
  await q`CREATE TEMP TABLE bm_account_email_probe(email text) ON COMMIT DROP`
  await q`CREATE TRIGGER bm_account_email_probe_guard AFTER INSERT OR UPDATE OF email OR DELETE ON bm_account_email_probe FOR EACH ROW EXECUTE FUNCTION bm_account_email_guard()`
- await q`DO $
+ await q`DO $$
  DECLARE probe_a text := 'erp-probe-a-'||md5(random()::text||clock_timestamp()::text)||'@example.invalid';
          probe_b text := 'erp-probe-b-'||md5(random()::text||clock_timestamp()::text)||'@example.invalid';
          conflict_name text;
@@ -234,7 +234,7 @@ await sql.begin(async q=>{
   IF EXISTS(SELECT 1 FROM bm_account_email_registry WHERE email IN (probe_a,probe_b)) THEN
    RAISE EXCEPTION 'Account email guard failed release';
   END IF;
- END; $`
+ END; $$`
  console.info('ERP_ACCOUNT_EMAIL_SELFTEST insert_update_case_release=OK')
  const [audit]=await q`select count(*)::int as duplicates from bm_account_email_registry where holders>1`
  console.info('ERP_ACCOUNT_EMAIL_AUDIT legacy_duplicate_addresses='+audit.duplicates)
