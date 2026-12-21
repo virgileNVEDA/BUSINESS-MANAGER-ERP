@@ -1,0 +1,30 @@
+name: Android preview
+on:
+  push:
+    branches: [android-play-store]
+    paths: ['android/**', 'public/erp-virgile-logo.jpg.b64', '.github/workflows/android-preview.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - run: gradle -p android --no-daemon :app:assembleDebug :app:bundleRelease :app:lintRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ERP-VIRGILE-Android-preview-NON-PUBLIABLE
+          path: |
+            android/app/build/outputs/apk/debug/*.apk
+            android/app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error

@@ -1,0 +1,46 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.erpvirgile.app'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'com.erpvirgile.app'
+        minSdk 23
+        targetSdk 36
+        versionCode 1
+        versionName '1.0.0'
+    }
+    buildTypes {
+        debug {
+            applicationIdSuffix '.preview'
+            versionNameSuffix '-preview'
+        }
+        release {
+            minifyEnabled false
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    sourceSets.main.res.srcDir(layout.buildDirectory.dir('generated/brand/res'))
+}
+
+def sourceLogo = rootProject.file('../public/erp-virgile-logo.jpg.b64')
+def brandResources = layout.buildDirectory.dir('generated/brand/res')
+def generateBrand = tasks.register('generateBrand') {
+    inputs.file(sourceLogo)
+    outputs.dir(brandResources)
+    doLast {
+        def destination = brandResources.get().file('drawable-nodpi/erp_logo.jpg').asFile
+        destination.parentFile.mkdirs()
+        destination.bytes = java.util.Base64.mimeDecoder.decode(sourceLogo.text)
+    }
+}
+tasks.named('preBuild').configure { dependsOn(generateBrand) }
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.7.0'
+}
